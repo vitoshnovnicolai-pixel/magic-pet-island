@@ -11,7 +11,7 @@ const http=spawn('python',['-m','http.server','8766','--directory','docs'],{stdi
  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://telegram.org/**',r=>r.fulfill({contentType:'application/javascript',body:'window.Telegram={WebApp:{ready(){},expand(){}}};'}));
- await page.route('**/config.js?v=030',r=>r.fulfill({contentType:'application/javascript',body:'window.MAGIC_PET_CONFIG={apiUrl:};'}));
+ await page.route('**/config.js?v=040',r=>r.fulfill({contentType:'application/javascript',body:'window.MAGIC_PET_CONFIG={apiUrl:""};'}));
  await page.goto('http://127.0.0.1:8766/');await page.waitForSelector('#feed');
  await page.locator('#hero-pet img').evaluate(img=>img.decode());await page.waitForSelector('.has-art');await page.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(i=>i.decode())));
  assert.equal(await page.locator('#coins').innerText(),'100');
@@ -19,7 +19,7 @@ const http=spawn('python',['-m','http.server','8766','--directory','docs'],{stdi
  await page.screenshot({path:require('node:path').join(require('node:os').tmpdir(),'magic-pet-preview.png'),fullPage:true});
  await page.locator('#feed').click();assert.equal(await page.locator('#coins').innerText(),'90');assert.equal(await page.locator('#fullness').innerText(),'80%');
  await page.locator('#gather').click();assert.equal(await page.locator('#coins').innerText(),'110');assert.equal(await page.locator('#gather').isDisabled(),true);
- await page.locator('nav [data-tab=collection]').click();assert.equal(await page.locator('.collection-item').count(),8);
+ await page.locator('nav [data-tab=collection]').click();assert.equal(await page.locator('.collection-item').count(),12);
  await page.locator('[data-act=unlock][data-pet=dragon]').click();assert.equal(await page.locator('#coins').innerText(),'50');assert.equal(await page.locator('#pet-card h3').innerText(),'Нуби');
  await page.reload();await page.waitForSelector('#feed');assert.equal(await page.locator('#coins').innerText(),'50');assert.equal(await page.locator('#pet-card h3').innerText(),'Нуби');
  await page.locator('nav [data-tab=shop]').click();assert.equal(await page.locator('#shop').isVisible(),true);assert.match(await page.locator('#shop').innerText(),/покупок за реальные деньги нет/);

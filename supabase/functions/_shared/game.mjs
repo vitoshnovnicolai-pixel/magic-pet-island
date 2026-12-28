@@ -1,4 +1,4 @@
-export const VERSION='0.3.0';
+export const VERSION='0.4.0';
 export const PETS=[
  {id:'fox',name:'Луми',kind:'Лисёнок-листик',emoji:'🦊',cost:0,color:'#fce3bb',trait:'Любит тёплые солнечные лучи'},
  {id:'dragon',name:'Нуби',kind:'Облачный дракон',emoji:'🐲',cost:60,color:'#d4e9ff',trait:'Собирает облака в кармашки'},
@@ -7,7 +7,11 @@ export const PETS=[
  {id:'owl',name:'Солли',kind:'Солнечный совёнок',emoji:'🦉',cost:160,color:'#fff1bc',trait:'Прячет солнечные искорки'},
  {id:'cat',name:'Селена',kind:'Звёздная кошечка',emoji:'🐱',cost:220,color:'#e9dcff',trait:'Зажигает маленькие звёзды'},
  {id:'axolotl',name:'Бабл',kind:'Коралловый аксолотль',emoji:'🫧',cost:280,color:'#ffe0e4',trait:'Пускает радужные пузырьки'},
- {id:'griffin',name:'Вири',kind:'Лесной грифон',emoji:'🪶',cost:350,color:'#e1f3de',trait:'Охраняет нежные ростки'}
+ {id:'griffin',name:'Вири',kind:'Лесной грифон',emoji:'🪶',cost:350,color:'#e1f3de',trait:'Охраняет нежные ростки'},
+ {id:'unicorn',name:'Пиппа',kind:'Лавандовый единорог',emoji:'🦄',cost:400,color:'#e9dcff',trait:'Оставляет радужные следы'},
+ {id:'otter',name:'Капи',kind:'Водяная выдра',emoji:'🦦',cost:450,color:'#d7f0e9',trait:'Дружит с водяными лилиями'},
+ {id:'salamander',name:'Искра',kind:'Огненная саламандра',emoji:'🦎',cost:500,color:'#ffe3c3',trait:'Согревает маленькими искрами'},
+ {id:'deer',name:'Флора',kind:'Оленёнок-бабочка',emoji:'🦌',cost:550,color:'#e4f1df',trait:'Танцует среди цветов'}
 ];
 export const CROPS=[
  {id:'apple',name:'Яблоко',emoji:'🍎',cost:5,reward:12,duration:45000,food:1},
@@ -27,6 +31,29 @@ export const ITEMS=[
  {id:'fountain',name:'Радужный фонтан',icon:'⛲',cost:90,type:'decor'},
  {id:'mushroom',name:'Сказочный гриб',icon:'🍄',cost:50,type:'decor'}
 ];
+export const AREAS=[
+ {id:'home',name:'Лесная бухта',icon:'🏝️',cost:0},
+ {id:'forest',name:'Светящийся лес',icon:'🍄',cost:120},
+ {id:'beach',name:'Коралловый берег',icon:'🐚',cost:200}
+];
+export const HOUSE_COSTS=[75,150],REST_COOLDOWN=60000,PLAY_REWARD=15,PLAY_LIMIT=3;
+export const SYMBOLS=['🍃','⭐','🌸','💧'];
+export const houseCost=s=>HOUSE_COSTS[s.world.house]??null;
+export const restRemaining=(s,now=Date.now())=>s.world.lastRest?Math.max(0,REST_COOLDOWN-(now-s.world.lastRest)):0;
+export function skyAt(now=Date.now()){
+ const h=new Date(now).getUTCHours(),period=h<6||h>=20?'night':h<9?'dawn':h>=17?'dusk':'day';
+ const weather=['clear','cloud','rain','clear'][Math.floor(now/1800000)%4];
+ return {period,weather};
+}
+const blankPlay=now=>({day:dayKey(now),wins:0,round:null});
+const blankWorld=now=>({house:0,lastRest:0,areas:['home'],area:'home',play:blankPlay(now)});
+function validWorld(s){
+ if(!Object.hasOwn(s,'world'))return true;
+ const w=s.world;
+ if(!w||!int(w.house,0,2)||!int(w.lastRest)||!Array.isArray(w.areas)||!w.areas.includes('home')||new Set(w.areas).size!==w.areas.length||!w.areas.every(id=>AREAS.some(a=>a.id===id))||!w.areas.includes(w.area))return false;
+ const p=w.play;
+ return !!p&&typeof p.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(p.day)&&int(p.wins,0,PLAY_LIMIT)&&(p.round===null||p.wins<PLAY_LIMIT&&p.round&&Array.isArray(p.round.sequence)&&p.round.sequence.length===3&&p.round.sequence.every(x=>int(x,0,SYMBOLS.length-1))&&int(p.round.step,0,2));
+}
 export const EGG_TIME=60000;
 export const petStage=p=>p.xp>=150?3:p.xp>=50?2:1;
 export const stageName=p=>['Малыш','Юный друг','Волшебный друг'][petStage(p)-1];
@@ -52,8 +79,8 @@ export function valid(s){
  if(!s||s.version!==1||!int(s.coins)||!int(s.revision)||!int(s.lastGather)||!s.pets||typeof s.pets!=='object'||Array.isArray(s.pets)||!Object.hasOwn(s.pets,'fox')||!Object.hasOwn(s.pets,s.selected)||!Object.entries(s.pets).every(([id,p])=>PETS.some(x=>x.id===id)&&p&&int(p.xp)&&int(p.fullness,0,100)&&int(p.lastFed)))return false;
  // Version 1 saves are intentionally supported; new fields are additive.
  const extension=['islandLevel','farm','daily'].filter(k=>Object.hasOwn(s,k));
- if(!validExtras(s))return false;
- if(extension.length===0)return !Object.hasOwn(s,'extras');
+ if(!validExtras(s)||!validWorld(s))return false;
+ if(extension.length===0)return !Object.hasOwn(s,'extras')&&!Object.hasOwn(s,'world');
  if(extension.length!==3||!int(s.islandLevel,1,3)||!s.farm||!int(s.farm.food)||!Array.isArray(s.farm.plots)||s.farm.plots.length!==s.islandLevel+1)return false;
  if(!s.farm.plots.every(p=>p===null||p&&CROPS.some(c=>c.id===p.crop)&&int(p.readyAt)))return false;
  const d=s.daily;
@@ -64,6 +91,8 @@ export function normalize(s,now=Date.now()){
  const t=structuredClone(s);
  if(!Object.hasOwn(t,'islandLevel')){t.islandLevel=1;t.farm={food:0,plots:[null,null]};t.daily=blankDaily(now);}
  if(!Object.hasOwn(t,'extras'))t.extras=blankExtras();
+ if(!Object.hasOwn(t,'world'))t.world=blankWorld(now);
+ if(t.world.play.day!==dayKey(now))t.world.play=blankPlay(now);
  if(t.daily.day!==dayKey(now))t.daily=blankDaily(now);
  return t;
 }
@@ -133,6 +162,34 @@ export function apply(s,a,now=Date.now()){
  }else if(a.type==='remove_decor'){
   if(t.extras.decor===null)throw new Error('Нет украшения');
   t.extras.decor=null;
+ }else if(a.type==='build_house'){
+  const cost=houseCost(t);
+  if(cost===null)throw new Error('Домик полностью улучшен');
+  if(t.coins<cost)throw new Error('Недостаточно монет');
+  t.coins-=cost;t.world.house++;
+ }else if(a.type==='rest'){
+  if(!t.world.house||restRemaining(t,now)>0||!pet||!Object.hasOwn(t.pets,pet.id))throw new Error('Отдых пока недоступен');
+  const p=t.pets[pet.id],f=fullness(p,now);
+  if(f>=100)throw new Error('Питомец уже сыт');
+  p.fullness=Math.min(100,f+10*t.world.house);p.lastFed=now;t.world.lastRest=now;
+ }else if(a.type==='open_area'){
+  const area=AREAS.find(x=>x.id===a.areaId);
+  if(!area||t.world.areas.includes(area.id))throw new Error('Территория уже открыта или не найдена');
+  if(t.coins<area.cost)throw new Error('Недостаточно монет');
+  t.coins-=area.cost;t.world.areas.push(area.id);t.world.area=area.id;
+ }else if(a.type==='visit_area'){
+  if(!t.world.areas.includes(a.areaId))throw new Error('Территория закрыта');
+  t.world.area=a.areaId;
+ }else if(a.type==='play_start'){
+  const p=t.world.play;
+  if(p.wins>=PLAY_LIMIT||p.round)throw new Error('Раунд уже начат или награды закончились');
+  const seed=Math.floor(now/1000)+t.revision;
+  p.round={sequence:[seed%4,(seed+t.revision+1)%4,(seed*3+2)%4],step:0};
+ }else if(a.type==='play_choose'){
+  const p=t.world.play,r=p.round;
+  if(!r||!int(a.choice,0,SYMBOLS.length-1)||r.sequence[r.step]!==a.choice)throw new Error('Попробуй другой символ');
+  if(r.step===2){p.round=null;p.wins++;t.coins+=PLAY_REWARD;}
+  else r.step++;
  }else if(a.type==='upgrade'){
   const cost=upgradeCost(t);
   if(cost===null)throw new Error('Остров полностью улучшен');

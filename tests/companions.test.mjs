@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fresh,apply,normalize,valid,petStage,stageName,EGG_TIME,ITEMS} from '../docs/game.mjs';
 const t=Date.parse('2026-12-28T15:00:00Z'), act=(s,type,extra={},now=t)=>apply(s,{type,...extra},now);
 test('v0.2 save migration preserves all fields and revision, including crops and quest history',()=>{
- let old=act(fresh(t),'plant',{plot:0,cropId:'apple'});delete old.extras;
+ let old=act(fresh(t),'plant',{plot:0,cropId:'apple'});delete old.extras;delete old.world;
  const snapshot=structuredClone(old),s=normalize(old,t);
  for(const k in old)assert.deepEqual(s[k],old[k]);assert.deepEqual(old,snapshot);assert.deepEqual(s.extras,{egg:null,items:[],equipped:{},decor:null});
 });
@@ -34,5 +34,5 @@ test('reject corrupt extras and all real-payment actions',()=>{
 test('HTML binds all new controls and cache version; animation reduced-motion fallback exists',async()=>{
  const {readFileSync}=await import('node:fs');const html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../docs/style.css',import.meta.url),'utf8');
  for(const id of ['egg-nest','album','inventory','item-shop','pet-particles','pet-play','pet-pet','hero-pet'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
- assert.match(html,/app\.mjs\?v=030/);assert.match(css,/prefers-reduced-motion:reduce/);for(const anim of ['breathe','wiggle','twirl','evolve','burst','eggRock','butterfly'])assert.match(css,new RegExp('@keyframes '+anim));
+ assert.match(html,/app\.mjs\?v=040/);assert.match(css,/prefers-reduced-motion:reduce/);for(const anim of ['breathe','wiggle','twirl','evolve','burst','eggRock','butterfly'])assert.match(css,new RegExp('@keyframes '+anim));
 });

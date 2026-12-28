@@ -1,4 +1,4 @@
-import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining} from './game.mjs?v=030';
+import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD} from './game.mjs?v=040';
 const $=id=>document.getElementById(id);
 const tg=window.Telegram?.WebApp;
 try{tg?.ready();tg?.expand()}catch{}
@@ -6,11 +6,21 @@ const apiUrl=window.MAGIC_PET_CONFIG?.apiUrl?.trim()||'';
 const cloud=Boolean(apiUrl), storageKey='magic-pet-island:v1:local',soundKey='magic-pet-island:sound';
 let state=null,busy=false,tab='island',toastTimer,bubbleTimer,animationTimer,soundOn=false,ctx;
 try{soundOn=localStorage.getItem(soundKey)==='on'}catch{}
+let musicAudio=null,musicOn=false;
+function musicUI(){const b=$('music');b.setAttribute('aria-pressed',String(musicOn));b.setAttribute('aria-label',musicOn?'Выключить музыку':'Включить музыку');b.textContent=musicOn?'♫':'♪';}
+async function toggleMusic(){
+ try{
+  if(musicOn){musicAudio?.pause();musicOn=false;musicUI();return;}
+  if(!musicAudio){musicAudio=new Audio('./assets/island-theme.mp3');musicAudio.loop=true;musicAudio.volume=.5;musicAudio.preload='none';}
+  await musicAudio.play();musicOn=true;musicUI();
+ }catch{musicOn=false;musicUI();showToast('Музыка недоступна на этом устройстве');}
+}
+document.addEventListener('visibilitychange',()=>{if(!musicAudio||!musicOn)return;if(document.hidden)musicAudio.pause();else musicAudio.play().catch(()=>{musicOn=false;musicUI();});});
 function soundUI(){const b=$('sound');b.textContent=soundOn?'🔊':'🔇';b.setAttribute('aria-pressed',String(soundOn));b.setAttribute('aria-label',soundOn?'Выключить звуки':'Включить звуки');}
 function audioReady(){if(!soundOn)return;try{const A=window.AudioContext||window.webkitAudioContext;if(A){ctx??=new A();if(ctx.state==='suspended')ctx.resume().catch(()=>{});}}catch{}}
 function fx(type){
  if(!soundOn||!ctx||ctx.state!=='running')return;
- try{const t=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.setValueAtTime(type==='feed'?320:520,t);osc.frequency.exponentialRampToValueAtTime(type==='feed'?185:900,t+.12);gain.gain.setValueAtTime(.055,t);gain.gain.exponentialRampToValueAtTime(.001,t+.18);osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.19);}catch{}
+ try{const t=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';const tones={feed:[320,185],feed_crop:[320,185],play_choose:[640,1100],build_house:[260,520],rest:[340,285],open_area:[440,880],visit_area:[440,740],hatch:[550,1200]};const [a,b]=tones[type]||[520,900];osc.frequency.setValueAtTime(a,t);osc.frequency.exponentialRampToValueAtTime(b,t+.12);gain.gain.setValueAtTime(.055,t);gain.gain.exponentialRampToValueAtTime(.001,t+.18);osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.19);}catch{}
 }
 function showToast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3000);}
 function bubble(message){$('bubble').textContent=message;$('bubble').hidden=false;clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>$('bubble').hidden=true,1800);}
@@ -30,7 +40,7 @@ async function request(action){
  if(!valid(data.state))throw new Error('Некорректный ответ сервера');return normalize(data.state);
 }
 const icons=Object.fromEntries(PETS.map(p=>[p.id,'./assets/'+p.id+'.webp']));
-function art(p){return '<img class="pet-art" src="'+icons[p.id]+'" alt="'+p.kind+'" draggable="false">'}
+function art(p){const owned=state?.pets[p.id],stage=owned?petStage(owned):1;const src=stage>1?'./assets/'+p.id+'-stage'+stage+'.webp':icons[p.id];return '<img class="pet-art" src="'+src+'" alt="'+p.kind+'" draggable="false">'}
 function portrait(p){return '<div class="portrait" style="background:'+p.color+'">'+art(p)+'</div>'}
 const disabled=b=>b?'disabled':'';
 function render(){
@@ -45,7 +55,7 @@ function render(){
  $('collection-list').innerHTML=PETS.map(q=>{const owned=state.pets[q.id];return '<article class="collection-item">'+portrait(q)+'<h3>'+q.name+'</h3><span class="species">'+q.kind+'</span><p>'+q.trait+'</p><button class="primary" data-pet="'+q.id+'" data-act="'+(owned?'select':'unlock')+'" '+disabled(busy||(!owned&&(state.coins<q.cost||state.extras.egg?.petId===q.id)))+'>'+(owned?(state.selected===q.id?'На острове':'Выбрать'):'Открыть · ✦ '+q.cost)+'</button>'+(!owned?'<button class="secondary egg-option" data-act="start_egg" data-pet="'+q.id+'" '+disabled(busy||!!state.extras.egg||state.coins<q.cost)+'>🥚 Вылупить · '+q.cost+'</button>':'<small class="collection-stage">'+stageName(owned)+'</small>')+'</article>'}).join('');
  const cost=upgradeCost(state);
  $('upgrade-card').innerHTML='<div class="upgrade-row"><span class="upgrade-art">'+['🌿','🏡','⛲'][state.islandLevel-1]+'</span><div><strong>Остров · уровень '+state.islandLevel+'/3</strong><small>'+state.farm.plots.length+' грядки · +'+gatherReward(state)+' монет в саду</small></div></div>'+(cost===null?'<p>Остров полностью улучшен!</p>':'<p>Следующий уровень: новая грядка, украшения и +5 монет за сбор.</p><button class="primary" data-act="upgrade" '+disabled(busy||state.coins<cost)+'>Улучшить · ✦ '+cost+'</button>');
- renderFarm();renderQuests();renderExtras();tick();
+ renderFarm();renderQuests();renderExtras();renderWorld();tick();
 }
 function renderFarm(){
  $('food-count').textContent=state.farm.food;
@@ -66,13 +76,30 @@ function renderExtras(){
  }).join(''):'<p>Пока пусто. Украшения можно купить за монеты ниже.</p>';
  $('item-shop').innerHTML=ITEMS.map(i=>'<article class="item"><span>'+i.icon+'</span><strong>'+i.name+'</strong><small>'+(i.type==='wear'?'Аксессуар':'Для острова')+'</small><button class="secondary" data-act="buy_item" data-item="'+i.id+'" '+disabled(busy||e.items.includes(i.id)||state.coins<i.cost)+'>'+(e.items.includes(i.id)?'✓ В инвентаре':'✦ '+i.cost)+'</button></article>').join('');
 }
+function renderWorld(){
+ const w=state.world,cost=houseCost(state),pet=state.pets[state.selected],f=fullness(pet);
+ $('scene').setAttribute('data-area',w.area);$('scene-label').innerHTML=AREAS.find(a=>a.id===w.area).icon+' '+AREAS.find(a=>a.id===w.area).name;
+ $('house-art').textContent=['','🏡','🏰'][w.house];
+ $('house-card').innerHTML='<div class="upgrade-row"><span class="upgrade-art">'+['🪵','🏡','🏰'][w.house]+'</span><div><h2>Домик питомца</h2><small>Уровень '+w.house+' / 2</small></div></div><p>'+(w.house?'Отдых восстанавливает '+10*w.house+' сытости каждые 60 секунд.':'Построй домик, чтобы питомец мог отдыхать.')+'</p>'+(cost===null?'':'<button class="primary" data-act="build_house" '+disabled(busy||state.coins<cost)+'>'+(w.house?'Улучшить':'Построить')+' · ✦ '+cost+'</button>')+(w.house?'<button class="secondary rest-btn" id="rest" data-act="rest" data-pet="'+state.selected+'" '+disabled(busy||f===100||restRemaining(state)>0)+'>Отдохнуть</button>':'');
+ $('area-list').innerHTML=AREAS.map(a=>'<article class="area-card area-'+a.id+'"><div class="area-cover"></div><strong>'+a.icon+' '+a.name+'</strong><button class="secondary" data-act="'+(w.areas.includes(a.id)?'visit_area':'open_area')+'" data-area="'+a.id+'" '+disabled(busy||a.id===w.area||(!w.areas.includes(a.id)&&state.coins<a.cost))+'>'+(a.id===w.area?'Ты здесь':w.areas.includes(a.id)?'Посетить':'Открыть · ✦ '+a.cost)+'</button></article>').join('');
+ const g=w.play,r=g.round;
+ $('game-card').innerHTML='<div class="upgrade-row"><span class="upgrade-art">🧩</span><div><h2>Найди символ</h2><small>Награды: '+g.wins+' / '+PLAY_LIMIT+' сегодня · +'+PLAY_REWARD+' ✦ за раунд</small></div></div><p>Помоги питомцу найти такой же символ. Три верных ответа — награда. Без штрафов и таймера.</p>'+(r?'<div class="game-target"><span>'+SYMBOLS[r.sequence[r.step]]+'</span><small>Шаг '+(r.step+1)+' / 3</small></div><div class="symbol-grid">'+SYMBOLS.map((sym,i)=>'<button class="secondary" data-act="play_choose" data-choice="'+i+'" '+disabled(busy)+'>'+sym+'</button>').join('')+'</div>':g.wins>=PLAY_LIMIT?'<p>Все награды на сегодня получены.</p>':'<button class="primary" data-act="play_start" '+disabled(busy)+'>Играть</button>');
+}
+function updateSky(){
+ const sky=skyAt(),el=$('scene');el.setAttribute('data-period',sky.period);el.setAttribute('data-weather',sky.weather);
+ $('weather-label').textContent=({night:'🌙 Ночь',dawn:'🌅 Рассвет',day:'☀ День',dusk:'🌇 Закат'})[sky.period]+' · '+({clear:'Ясно',cloud:'Облачно',rain:'Дождь'})[sky.weather];
+ // Keep the precipitation nodes stable rather than recreating them each tick.
+ const layer=$('weather-layer');if(layer.dataset.weather!==sky.weather){layer.dataset.weather=sky.weather;layer.innerHTML=Array.from({length:12},(_,i)=>'<i style="--x:'+(i*9%100)+'%;--delay:'+(-i*.17)+'s"></i>').join('');}
+}
+function movePet(event){if(!state)return;const rect=$('scene').getBoundingClientRect();const x=Math.max(22,Math.min(78,(event.clientX-rect.left)/rect.width*100));const y=Math.max(43,Math.min(68,(event.clientY-rect.top)/rect.height*100));const m=$('hero-mover');m.style.left=(x-50)+'%';m.style.top=(y-60)+'%';}
 function tick(){
- if(!state)return;const seconds=Math.ceil(remaining(state)/1000);
+ if(!state)return;updateSky();const seconds=Math.ceil(remaining(state)/1000);
  $('gather').disabled=busy||seconds>0;$('gather').innerHTML=seconds>0?'✿ Сад: '+seconds+' сек.':'<span>✿</span> Собрать монеты <b>+'+gatherReward(state)+'</b>';
  const f=fullness(state.pets[state.selected]);if($('fullness')){$('fullness').textContent=f+'%';$('fullbar').style.width=f+'%';$('feed').disabled=busy||f===100||state.coins<FEED_COST;$('feed').innerHTML='🍎 '+(f===100?'Питомец сыт':'Покормить')+' <span class="price">✦ '+FEED_COST+'</span>';$('feed-crop').disabled=busy||f===100||state.farm.food<1;}
  state.farm.plots.forEach((p,i)=>{if(!p)return;const t=Math.ceil(cropRemaining(p)/1000),label=$('plot-time-'+i),btn=$('harvest-'+i);if(label)label.textContent=t?'Растёт · '+t+' сек.':'✨ Урожай готов';if(btn)btn.disabled=busy||t>0;});
  if(state.extras.egg){const t=Math.ceil(eggRemaining(state.extras.egg)/1000),label=$('egg-time'),btn=$('hatch');if(label)label.textContent=t?'ещё '+t+' сек.':'готово!';if(btn)btn.disabled=busy||t>0;}
- if(!busy&&state.daily.day!==dayKey()){state=normalize(state);renderQuests();}
+ const rest=$('rest');if(rest){const t=Math.ceil(restRemaining(state)/1000);rest.disabled=busy||fullness(state.pets[state.selected])===100||t>0;rest.textContent=t?'Отдых через '+t+' сек.':'Отдохнуть';}
+ if(!busy&&(state.world.play.day!==dayKey()||state.daily.day!==dayKey())){state=normalize(state);renderWorld();renderQuests();}
 }
 function switchTab(next){if(!['island','collection','farm','quests','shop'].includes(next))return;tab=next;document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==tab);document.querySelectorAll('nav button').forEach(el=>el.dataset.tab===tab?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current'));window.scrollTo(0,0);}
 async function action(type,petId,extra={}){
@@ -88,6 +115,10 @@ async function action(type,petId,extra={}){
  if(type==='claim')showToast('Награда получена! ✨');
  if(type==='upgrade'){showToast('Остров стал ещё уютнее!');animate();}
  if(type==='unlock'){showToast('Новый друг присоединился!');switchTab('island');animate();}
+ if(type==='build_house')showToast('Домик готов! 🏡');
+ if(type==='rest'){showToast('Питомец отдохнул!');animate('wiggle');}
+ if(type==='open_area'||type==='visit_area'){showToast('Привет, новые места!');switchTab('island');}
+ if(type==='play_choose'){if(!state.world.play.round){showToast('Раунд завершён! +'+PLAY_REWARD+' монет');animate('evolve');}else showToast('Верно!');}
  if(type==='start_egg')showToast('Яйцо в гнезде! Вылупится через минуту.');
  if(type==='hatch'){showToast('Новый друг вылупился! ✨');switchTab('island');animate('evolve');}
  if(type==='buy_item')showToast('Предмет добавлен в инвентарь.');
@@ -97,7 +128,7 @@ async function action(type,petId,extra={}){
  }catch(e){showToast(e.message||'Не удалось выполнить действие');if(cloud){try{state=await request({type:'load'})}catch{}}}
  finally{busy=false;render();}
 }
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.id==='sound'){soundOn=!soundOn;try{localStorage.setItem(soundKey,soundOn?'on':'off')}catch{}soundUI();audioReady();fx('tap');}else if(b.id==='hero-pet')interact('happy');else if(b.id==='pet-play')interact('twirl');else if(b.id==='pet-pet')interact('wiggle');else if(b.dataset.tab)switchTab(b.dataset.tab);else if(b.dataset.act)action(b.dataset.act,b.dataset.pet,{...(b.dataset.plot!==undefined?{plot:Number(b.dataset.plot)}:{}),cropId:b.dataset.crop,questId:b.dataset.quest,itemId:b.dataset.item});else if(b.id==='gather')action('gather');else if(b.id==='retry')start();});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.closest('.scene'))movePet(e);return;}if(b.disabled)return;if(b.id==='music')toggleMusic();else if(b.id==='sound'){soundOn=!soundOn;try{localStorage.setItem(soundKey,soundOn?'on':'off')}catch{}soundUI();audioReady();fx('tap');}else if(b.id==='hero-pet')interact('happy');else if(b.id==='pet-play')interact('twirl');else if(b.id==='pet-pet')interact('wiggle');else if(b.dataset.tab)switchTab(b.dataset.tab);else if(b.dataset.act)action(b.dataset.act,b.dataset.pet,{...(b.dataset.plot!==undefined?{plot:Number(b.dataset.plot)}:{}),cropId:b.dataset.crop,questId:b.dataset.quest,itemId:b.dataset.item,areaId:b.dataset.area,...(b.dataset.choice!==undefined?{choice:Number(b.dataset.choice)}:{})});else if(b.id==='gather')action('gather');else if(b.id==='retry')start();});
 window.addEventListener('storage',e=>{if(!cloud&&e.key===storageKey&&!busy){try{state=localRead();render()}catch{showToast('Ошибка сохранения')}}});
 const bg=new Image();bg.onload=()=>document.querySelector('.scene').classList.add('has-art');bg.src='./assets/island.webp';
 async function start(){
@@ -105,7 +136,7 @@ async function start(){
  try{
  if(cloud){state=await request({type:'load'});$('mode').textContent='Облачное сохранение · v'+VERSION;}
  else{state=localRead();localWrite(state);$('mode').textContent='Локальная демо · v'+VERSION;}
- soundUI();render();$('loading').hidden=true;$('main').setAttribute('aria-busy','false');
+ soundUI();musicUI();render();$('loading').hidden=true;$('main').setAttribute('aria-busy','false');
  }catch(e){$('loading').innerHTML='<span>✦</span><strong>Не удалось открыть остров</strong><p id="load-error"></p><button id="retry" class="primary">Повторить</button>';$('load-error').textContent=e.message||'Проверьте подключение';}
 }
 start();setInterval(tick,1000);

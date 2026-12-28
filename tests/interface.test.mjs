@@ -28,5 +28,9 @@ test('interface logic: starts, feeds, gathers, unlocks, navigates and reloads lo
  await click({dataset:{act:'equip',item:'bow',pet:'dragon'}});assert.match(el('hero-pet').innerHTML,/🎀/);assert.equal(el('island').hidden,false);
  await click({id:'pet-play',dataset:{}});assert.match(el('pet-particles').innerHTML,/♥/);
  await import('../docs/app.mjs?interface-test=3');assert.match(el('hero-pet').innerHTML,/🎀/);assert.equal(el('coins').textContent,'20');
+ assert.match(el('house-card').innerHTML,/Построить/);assert.match(el('area-list').innerHTML,/Светящийся лес/);
+ await click({dataset:{act:'play_start'}});assert.match(el('game-card').innerHTML,/Шаг 1/);
+ const saved=JSON.parse(data.get('magic-pet-island:v1:local'));for(const choice of saved.world.play.round.sequence)await click({dataset:{act:'play_choose',choice:String(choice)}});
+ assert.equal(el('coins').textContent,'35');assert.match(el('game-card').innerHTML,/1 \/ 3/);
  }finally{globalThis.setInterval=interval;globalThis.setTimeout=oldTimeout;}
 });

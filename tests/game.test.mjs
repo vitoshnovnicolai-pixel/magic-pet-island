@@ -5,7 +5,7 @@ import {PETS,fresh,valid,apply,fullness,level,remaining} from '../docs/game.mjs'
 import {verifyInitData} from '../supabase/functions/_shared/auth.mjs';
 import {createHmac} from 'node:crypto';
 const t=1700000000000, feed={type:'feed',petId:'fox'};
-test('initial state and eight original pets',()=>{const s=fresh(t);assert.equal(PETS.length,8);assert.equal(s.coins,100);assert.equal(s.selected,'fox');assert.ok(valid(s));});
+test('initial state and twelve original pets',()=>{const s=fresh(t);assert.equal(PETS.length,12);assert.equal(s.coins,100);assert.equal(s.selected,'fox');assert.ok(valid(s));});
 test('feeding costs 10, adds fullness and XP without modifying initial state',()=>{const s=fresh(t),n=apply(s,feed,t);assert.equal(n.coins,90);assert.equal(n.pets.fox.fullness,80);assert.equal(n.pets.fox.xp,10);assert.equal(s.coins,100);});
 test('full pet cannot be fed',()=>{let s=fresh(t);s=apply(apply(s,feed,t),feed,t);assert.equal(s.pets.fox.fullness,100);assert.throws(()=>apply(s,feed,t),/сыт/);});
 test('level advances at 50 XP',()=>{assert.equal(level({xp:49}),1);assert.equal(level({xp:50}),2);});

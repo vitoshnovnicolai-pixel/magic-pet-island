@@ -16,7 +16,7 @@ test('Edge Function handler: authentication, creation, server authority, revisio
  throw Error('bad mock');
  };
  function init(id){const fields={auth_date:String(Math.floor(Date.now()/1000)),user:JSON.stringify({id})};const check='auth_date='+fields.auth_date+'\nuser='+fields.user;const secret=createHmac('sha256','WebAppData').update(token).digest();return new URLSearchParams({...fields,hash:createHmac('sha256',secret).update(check).digest('hex')}).toString();}
- async function call(action,initData=init(101)){const res=await handle(new Request('https://example.invalid',{method:'POST',body:JSON.stringify({initData,action:{clientVersion:"0.3.0",...action}})}));return [res.status,await res.json()];}
+ async function call(action,initData=init(101)){const res=await handle(new Request('https://example.invalid',{method:'POST',body:JSON.stringify({initData,action:{clientVersion:"0.4.0",...action}})}));return [res.status,await res.json()];}
  try{
  await import('../supabase/functions/pet-api/index.ts');
  assert.equal((await call({type:'load'},'fake'))[0],401);
@@ -28,7 +28,7 @@ test('Edge Function handler: authentication, creation, server authority, revisio
  assert.equal((await call({type:'gather',expectedRevision:1}))[1].state.coins,110);
  assert.equal((await call({type:'gather',expectedRevision:2}))[0],400);
  assert.equal(rows.size,2);
- const old=fresh();delete old.farm;delete old.daily;delete old.islandLevel;delete old.extras;old.revision=5;old.coins=60;
+ const old=fresh();delete old.farm;delete old.daily;delete old.islandLevel;delete old.extras;delete old.world;old.revision=5;old.coins=60;
  rows.set('103',{telegram_id:'103',state:old,revision:5});
  const legacyInit=init(103);
  let load=await call({type:'load'},legacyInit);assert.equal(load[1].state.coins,60);assert.equal(load[1].state.farm.plots.length,2);assert.equal(rows.get('103').state.farm,undefined);
@@ -53,5 +53,16 @@ test('Edge Function handler: authentication, creation, server authority, revisio
  assert.equal((await call({type:'equip',petId:'rabbit',itemId:'bow',expectedRevision:13},legacyInit))[1].state.extras.equipped.rabbit,'bow');
  assert.equal((await call({type:'buy_item',itemId:'crown',clientVersion:'0.2.0',expectedRevision:14},legacyInit))[0],409);
  assert.equal((await call({type:'load',clientVersion:'0.2.0'},legacyInit))[0],200);
+ rows.get('103').state.coins=800;
+ assert.equal((await call({type:'build_house',expectedRevision:14},legacyInit))[1].state.world.house,1);
+ assert.equal((await call({type:'open_area',areaId:'forest',expectedRevision:15},legacyInit))[1].state.world.area,'forest');
+ assert.equal((await call({type:'play_start',clientVersion:'0.3.0',expectedRevision:16},legacyInit))[0],409);
+ let play=await call({type:'play_start',expectedRevision:16},legacyInit);
+ const seq=play[1].state.world.play.round.sequence;
+ assert.equal((await call({type:'play_choose',choice:(seq[0]+1)%4,expectedRevision:17},legacyInit))[0],400);
+ for(let i=0;i<3;i++)play=await call({type:'play_choose',choice:seq[i],expectedRevision:17+i},legacyInit);
+ assert.equal(play[1].state.world.play.wins,1);
+ assert.equal((await call({type:'unlock',petId:'unicorn',expectedRevision:20},legacyInit))[1].state.selected,'unicorn');
+ assert.equal((await call({type:'load',clientVersion:'0.3.0'},legacyInit))[0],409);
  }finally{globalThis.fetch=nativeFetch;delete globalThis.Deno;}
 });

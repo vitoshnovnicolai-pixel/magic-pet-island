@@ -50,3 +50,44 @@
 @keyframes eggRock{0%,70%,100%{transform:rotate(0)}78%{transform:rotate(-9deg)}88%{transform:rotate(9deg)}}
 @media(max-width:350px){.hero-pet[data-stage="3"]{width:136px;height:136px}.egg-display{font-size:40px}}
 @media(prefers-reduced-motion:reduce){.hero-pet,.hero-pet .pet-art,.hero-pet::before,.scene-life i,.egg-display,.pet-particles i,.placed-decor{animation:none!important;transition:none!important}}
+/* v0.4.0 world and exploration */
+.scene{height:320px}
+.scene-sky{transition:filter 1.5s,background-image .3s}
+.scene[data-area="forest"] .scene-sky,.area-forest .area-cover{background-image:url('./assets/forest.webp')}
+.scene[data-area="beach"] .scene-sky,.area-beach .area-cover{background-image:url('./assets/beach.webp')}
+.scene[data-period="dawn"] .scene-sky{filter:sepia(.14) saturate(.9)}
+.scene[data-period="dusk"] .scene-sky{filter:sepia(.2) saturate(.88) brightness(.83)}
+.scene[data-period="night"] .scene-sky{filter:brightness(.58) saturate(.85) hue-rotate(15deg)}
+.sky-tint{position:absolute;inset:0;pointer-events:none;z-index:-1;transition:background 1.5s}
+.scene[data-period="night"] .sky-tint{background:linear-gradient(#1b28607a,#15174d00)}
+.scene[data-period="dusk"] .sky-tint{background:linear-gradient(#f8946f55,#fe9a3100)}
+.scene[data-period="dawn"] .sky-tint{background:linear-gradient(#ffe0aa65,#ffffff00)}
+.weather-label{position:absolute;top:44px;left:12px;background:#fffef0ed;border-radius:20px;padding:5px 9px;font-size:10px;font-weight:700;color:#496757}
+.weather-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.weather-layer i{display:none;position:absolute;left:var(--x);top:-24px}
+.scene[data-weather="rain"] .weather-layer i{display:block;width:2px;height:20px;border-radius:2px;background:#d7f0ffb0;animation:rainfall 1.4s linear infinite;animation-delay:var(--delay)}
+.scene[data-weather="cloud"] .weather-layer::before{content:"☁";position:absolute;top:12%;right:0;font-size:44px;opacity:.72;animation:cloudDrift 12s ease-in-out infinite}
+.scene[data-period="night"] .scene-life i{color:#fffde0;text-shadow:0 0 8px #fff}
+@keyframes rainfall{to{transform:translate(-45px,380px)}}
+@keyframes cloudDrift{50%{transform:translateX(-110px)}}
+.hero-mover{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;animation:petWander 14s ease-in-out infinite;transition:left .7s ease,top .7s ease}
+.hero-mover .hero-pet{pointer-events:auto}
+@keyframes petWander{0%,100%{transform:translate(0,0)}22%{transform:translate(-12%,-2%)}46%{transform:translate(8%,1%)}72%{transform:translate(13%,-4%)}}
+.house-art{position:absolute;right:13%;top:30%;font-size:38px;filter:drop-shadow(0 3px 4px #38553850);pointer-events:none}
+.area-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:16px}
+.area-card{border:1px solid #dfe7d2;border-radius:15px;overflow:hidden;padding:7px;background:#fffdf5;display:flex;flex-direction:column;gap:7px;text-align:center}
+.area-cover{height:62px;background:url('./assets/island.webp') center 43%/cover;border-radius:10px}
+.area-card strong{font-size:11px;flex:1}
+.area-card .secondary{font-size:10px;padding:7px 3px}
+#house-card .primary,#game-card .primary{max-width:none}
+.rest-btn{margin-top:9px;width:100%}
+.game-target{display:flex;flex-direction:column;align-items:center;background:linear-gradient(145deg,#e7f2dc,#fff3d2);border:1px solid #d9e7ce;border-radius:18px;padding:12px;margin:12px 0}
+.game-target span{font-size:48px;animation:breathe 3s ease-in-out infinite}
+.game-target small{font-weight:750;color:#5a795f}
+.symbol-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.symbol-grid .secondary{font-size:26px;padding:12px 4px}
+.music-toggle{margin-left:auto;margin-right:4px;padding:7px 8px}
+#sound{margin-left:0}
+.music-toggle[aria-pressed="true"]{background:#bce0c7;color:#235d42}
+@media(max-width:350px){.scene{height:280px}.music-toggle{padding:5px;font-size:12px}.area-card{padding:5px}.area-card strong{font-size:10px}.brand strong{font-size:12px}.brand small{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.hero-mover,.weather-layer i,.weather-layer::before,.game-target span{animation:none!important;transition:none!important}}
