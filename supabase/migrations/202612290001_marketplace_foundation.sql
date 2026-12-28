@@ -2,7 +2,7 @@
 create table if not exists public.market_listings (
   id uuid primary key default gen_random_uuid(),
   seller_telegram_id bigint not null references public.magic_pet_players(telegram_id) on delete restrict,
-  instance_id uuid not null unique,
+  instance_id uuid not null,
   item_id text not null check (item_id in ('moon-pearl','cloud-feather','waterfall-shell')),
   item_instance jsonb not null check (jsonb_typeof(item_instance) = 'object'),
   price_stars integer not null check (price_stars between 1 and 100000),
@@ -13,6 +13,7 @@ create table if not exists public.market_listings (
   updated_at timestamptz not null default now(),
   check ((status = 'reserved') = (reserved_by is not null and reserved_until is not null))
 );
+create unique index if not exists market_listings_one_active_instance_idx on public.market_listings (instance_id) where status in ('listed','reserved');
 create index if not exists market_listings_browse_idx on public.market_listings (created_at desc) where status = 'listed';
 create index if not exists market_listings_seller_idx on public.market_listings (seller_telegram_id, status);
 alter table public.market_listings enable row level security;
@@ -33,9 +34,9 @@ begin
   if v_count <> 1 then raise exception 'item unavailable'; end if;
   if v_item->>'itemId' not in ('moon-pearl','cloud-feather','waterfall-shell') then raise exception 'item cannot be listed'; end if;
   update public.magic_pet_players set
-    state = jsonb_set(v_state, '{extras,finds}', coalesce((select jsonb_agg(x.value order by x.ordinality)
+    state = jsonb_set(jsonb_set(v_state, '{extras,finds}', coalesce((select jsonb_agg(x.value order by x.ordinality)
       from jsonb_array_elements(v_state #> '{extras,finds}') with ordinality as x(value, ordinality)
-      where x.value->>'instanceId' <> p_instance::text), '[]'::jsonb)),
+      where x.value->>'instanceId' <> p_instance::text), '[]'::jsonb)), '{revision}', to_jsonb(v_revision + 1), true),
     revision = v_revision + 1, updated_at = now()
     where telegram_id = p_seller;
   insert into public.market_listings(seller_telegram_id, instance_id, item_id, item_instance, price_stars)
@@ -54,7 +55,7 @@ begin
   if not found then raise exception 'player not found'; end if;
   if v_revision <> p_expected_revision then raise exception 'revision conflict'; end if;
   update public.magic_pet_players set
-    state = jsonb_set(v_state, '{extras,finds}', coalesce(v_state #> '{extras,finds}', '[]'::jsonb) || jsonb_build_array(v_listing.item_instance)),
+    state = jsonb_set(jsonb_set(v_state, '{extras,finds}', coalesce(v_state #> '{extras,finds}', '[]'::jsonb) || jsonb_build_array(v_listing.item_instance)), '{revision}', to_jsonb(v_revision + 1), true),
     revision = v_revision + 1, updated_at = now() where telegram_id = p_seller;
   update public.market_listings set status = 'cancelled', updated_at = now() where id = p_listing;
   return jsonb_build_object('id', p_listing, 'status', 'cancelled');
