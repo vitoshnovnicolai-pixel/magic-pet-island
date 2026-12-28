@@ -1,2 +1,2 @@
-// Пустой адрес: автономный режим. Для Telegram + Supabase укажите полный HTTPS URL функции.
-window.MAGIC_PET_CONFIG = { apiUrl: '' };
+// Облачное сохранение Magic Pet Island. URL публичный; токен бота хранится только в Supabase Secrets.
+window.MAGIC_PET_CONFIG = { apiUrl: 'https://yvpufpcyctkfdxypsvap.supabase.co/functions/v1/pet-api' };
