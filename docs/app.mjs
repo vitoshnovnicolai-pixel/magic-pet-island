@@ -1,10 +1,25 @@
-import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS,MATCH_SYMBOLS,MATCH_LIMIT,MATCH_REWARD,FISH_TYPES,FISH_LIMIT,fishBiteRemaining,fishWindowRemaining,RARE_FINDS,RARE_DROP_CHANCE} from './game.mjs?v=100';
+import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS,MATCH_SYMBOLS,MATCH_LIMIT,MATCH_REWARD,FISH_TYPES,FISH_LIMIT,fishBiteRemaining,fishWindowRemaining,RARE_FINDS,RARE_DROP_CHANCE} from './game.mjs?v=110';
+import {translateText,initialLocale} from './i18n.mjs?v=110';
 const $=id=>document.getElementById(id);
 const tg=window.Telegram?.WebApp;
 try{tg?.ready();tg?.expand()}catch{}
 const apiUrl=window.MAGIC_PET_CONFIG?.apiUrl?.trim()||'';
-const cloud=Boolean(apiUrl), storageKey='magic-pet-island:v1:local',soundKey='magic-pet-island:sound';
+const cloud=Boolean(apiUrl), storageKey='magic-pet-island:v1:local',soundKey='magic-pet-island:sound',localeKey='magic-pet-island:language';
+let locale='ru';try{locale=initialLocale({saved:localStorage.getItem(localeKey),telegramCode:tg?.initDataUnsafe?.user?.language_code,browserCode:navigator.language});}catch{locale=initialLocale({telegramCode:tg?.initDataUnsafe?.user?.language_code,browserCode:navigator.language});}
 let state=null,busy=false,tab='island',toastTimer,bubbleTimer,animationTimer,mismatchTimer=0,soundOn=false,ctx;
+const rawTextNodes=new WeakMap(),rawAttributes=new WeakMap();
+function localize(root=document.body){
+ const walk=node=>{
+  if(node.nodeType===3){if(!rawTextNodes.has(node))rawTextNodes.set(node,node.nodeValue);node.nodeValue=translateText(rawTextNodes.get(node),locale);return;}
+  if(node.nodeType!==1)return;
+  const saved=rawAttributes.get(node)||{};
+  for(const name of ['aria-label','alt','title','placeholder'])if(node.hasAttribute(name)){if(!(name in saved))saved[name]=node.getAttribute(name);node.setAttribute(name,translateText(saved[name],locale));}
+  if(node.tagName==='META'&&node.name==='description'&&node.hasAttribute('content')){if(!('content' in saved))saved.content=node.getAttribute('content');node.setAttribute('content',translateText(saved.content,locale));}
+  rawAttributes.set(node,saved);
+  for(const child of Array.from(node.childNodes||[]))walk(child);
+ };
+ if(root)walk(root);if(document.documentElement)document.documentElement.lang=locale;const picker=$('language');if(picker&&picker.value!==locale)picker.value=locale;
+}
 try{soundOn=localStorage.getItem(soundKey)==='on'}catch{}
 let musicAudio=null,musicOn=false;
 function musicUI(){const b=$('music');b.setAttribute('aria-pressed',String(musicOn));b.setAttribute('aria-label',musicOn?'Выключить музыку':'Включить музыку');b.textContent=musicOn?'♫':'♪';}
@@ -22,8 +37,8 @@ function fx(type){
  if(!soundOn||!ctx||ctx.state!=='running')return;
  try{const t=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';const tones={match_flip:[480,900],match_clear:[300,220],plant:[280,440],harvest:[480,1000],feed:[320,185],feed_crop:[320,185],play_choose:[640,1100],build_house:[260,520],rest:[340,285],open_area:[440,880],visit_area:[440,740],hatch:[550,1200],care:[450,720],adventure_start:[300,650],adventure_claim:[650,1200],achievement_claim:[520,1100],craft:[650,1200],fish_start:[260,420],fish_pull:[520,1150]};const [a,b]=tones[type]||[520,900];osc.frequency.setValueAtTime(a,t);osc.frequency.exponentialRampToValueAtTime(b,t+.12);gain.gain.setValueAtTime(.055,t);gain.gain.exponentialRampToValueAtTime(.001,t+.18);osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.19);}catch{}
 }
-function showToast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3000);}
-function bubble(message){$('bubble').textContent=message;$('bubble').hidden=false;clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>$('bubble').hidden=true,1800);}
+function showToast(message){$('toast').textContent=translateText(message,locale);$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3000);}
+function bubble(message){$('bubble').textContent=translateText(message,locale);$('bubble').hidden=false;clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>$('bubble').hidden=true,1800);}
 function animate(kind='happy'){
  const el=$('hero-pet'),p=$('pet-particles');for(const c of ['happy','wiggle','twirl','evolve'])el.classList.remove(c);void el.offsetWidth;el.classList.add(kind);
  p.innerHTML=['♥','✧','✦','♥','✧','✦'].map((x,i)=>'<i style="--x:'+((i-2.5)*24)+'px">'+x+'</i>').join('');
@@ -55,7 +70,7 @@ function render(){
  $('collection-list').innerHTML=PETS.map(q=>{const owned=state.pets[q.id];return '<article class="collection-item">'+portrait(q)+'<h3>'+q.name+'</h3><span class="species">'+q.kind+'</span><p>'+q.trait+'</p><button class="primary" data-pet="'+q.id+'" data-act="'+(owned?'select':'unlock')+'" '+disabled(busy||(!owned&&(state.coins<q.cost||state.extras.egg?.petId===q.id)))+'>'+(owned?(state.selected===q.id?'На острове':'Выбрать'):'Открыть · ✦ '+q.cost)+'</button>'+(!owned?'<button class="secondary egg-option" data-act="start_egg" data-pet="'+q.id+'" '+disabled(busy||!!state.extras.egg||state.coins<q.cost)+'>🥚 Вылупить · '+q.cost+'</button>':'<small class="collection-stage">'+stageName(owned)+'</small>')+'</article>'}).join('');
  const cost=upgradeCost(state);
  $('upgrade-card').innerHTML='<div class="upgrade-row"><span class="upgrade-art">'+['🌿','🏡','⛲'][state.islandLevel-1]+'</span><div><strong>Остров · уровень '+state.islandLevel+'/3</strong><small>'+state.farm.plots.length+' грядки · +'+gatherReward(state)+' монет в саду</small></div></div>'+(cost===null?'<p>Остров полностью улучшен!</p>':'<p>Следующий уровень: новая грядка, украшения и +5 монет за сбор.</p><button class="primary" data-act="upgrade" '+disabled(busy||state.coins<cost)+'>Улучшить · ✦ '+cost+'</button>');
- renderFarm();renderQuests();renderExtras();renderWorld();renderJourney();tick();
+ renderFarm();renderQuests();renderExtras();renderWorld();renderJourney();tick();localize();
 }
 function renderFarm(){
  $('food-count').textContent=state.farm.food;
@@ -148,7 +163,7 @@ function tick(){
  state.farm.plots.forEach((p,i)=>{if(!p)return;const t=Math.ceil(cropRemaining(p)/1000),label=$('plot-time-'+i),btn=$('harvest-'+i);if(label)label.textContent=t?'Растёт · '+t+' сек.':'✨ Урожай готов';if(btn)btn.disabled=busy||t>0;const art=$('plot-art-'+i),crop=CROPS.find(c=>c.id===p.crop),ratio=Math.max(0,Math.min(1,1-cropRemaining(p)/crop.duration));if(art){art.dataset.stage=ratio<.34?'1':ratio<.68?'2':'3';art.style?.setProperty?.('--growth',Math.round(ratio*100)+'%');const bar=art.parentElement?.querySelector('.crop-progress i');if(bar)bar.style.width=Math.round(ratio*100)+'%';}});
  if(state.extras.egg){const t=Math.ceil(eggRemaining(state.extras.egg)/1000),label=$('egg-time'),btn=$('hatch');if(label)label.textContent=t?'ещё '+t+' сек.':'готово!';if(btn)btn.disabled=busy||t>0;}
  const rest=$('rest');if(rest){const t=Math.ceil(restRemaining(state)/1000);rest.disabled=busy||fullness(state.pets[state.selected])===100||t>0;rest.textContent=t?'Отдых через '+t+' сек.':'Отдохнуть';}
- tickJourney();tickFishing();if(!busy&&(state.world.play.day!==dayKey()||state.world.fishing.day!==dayKey()||state.daily.day!==dayKey()||state.journey.daily.day!==dayKey())){state=normalize(state);renderWorld();renderQuests();renderJourney();}
+ tickJourney();tickFishing();if(!busy&&(state.world.play.day!==dayKey()||state.world.fishing.day!==dayKey()||state.daily.day!==dayKey()||state.journey.daily.day!==dayKey())){state=normalize(state);renderWorld();renderQuests();renderJourney();}localize();
 }
 function switchTab(next){if(!['island','collection','farm','quests','adventures','shop'].includes(next))return;tab=next;document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==tab);document.querySelectorAll('nav button').forEach(el=>el.dataset.tab===tab?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current'));window.scrollTo(0,0);}
 async function action(type,petId,extra={}){
@@ -184,6 +199,8 @@ async function action(type,petId,extra={}){
  }catch(e){showToast(e.message||'Не удалось выполнить действие');if(cloud){try{state=await request({type:'load'})}catch{}}}
  finally{busy=false;render();}
 }
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.closest('.scene'))movePet(e);return;}if(b.disabled)return;if(b.id==='music')toggleMusic();else if(b.id==='sound'){soundOn=!soundOn;try{localStorage.setItem(soundKey,soundOn?'on':'off')}catch{}soundUI();audioReady();fx('tap');}else if(b.id==='hero-pet')interact('happy');else if(b.id==='pet-play')interact('twirl');else if(b.id==='pet-pet')interact('wiggle');else if(b.dataset.tab)switchTab(b.dataset.tab);else if(b.dataset.act)action(b.dataset.act,b.dataset.pet,{...(b.dataset.plot!==undefined?{plot:Number(b.dataset.plot)}:{}),cropId:b.dataset.crop,tile:b.dataset.tile===undefined?undefined:Number(b.dataset.tile),questId:b.dataset.quest,itemId:b.dataset.item,areaId:b.dataset.area,careId:b.dataset.care,adventureId:b.dataset.adventure,achievementId:b.dataset.achievement,recipeId:b.dataset.recipe,...(b.dataset.choice!==undefined?{choice:Number(b.dataset.choice)}:{})});else if(b.id==='gather')action('gather');else if(b.id==='retry')start();});
+document.addEventListener('change',e=>{if(e.target?.id!=='language')return;locale=e.target.value==='en'?'en':'ru';try{localStorage.setItem(localeKey,locale)}catch{}render();localize();});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.closest('.scene'))movePet(e);return;}if(b.disabled)return;if(b.id==='music')toggleMusic();else if(b.id==='sound'){soundOn=!soundOn;try{localStorage.setItem(soundKey,soundOn?'on':'off')}catch{}soundUI();audioReady();fx('tap');}else if(b.id==='hero-pet')interact('happy');else if(b.id==='pet-play')interact('twirl');else if(b.id==='pet-pet')interact('wiggle');else if(b.dataset.tab)switchTab(b.dataset.tab);else if(b.dataset.act)action(b.dataset.act,b.dataset.pet,{...(b.dataset.plot!==undefined?{plot:Number(b.dataset.plot)}:{}),cropId:b.dataset.crop,tile:b.dataset.tile===undefined?undefined:Number(b.dataset.tile),questId:b.dataset.quest,itemId:b.dataset.item,areaId:b.dataset.area,careId:b.dataset.care,adventureId:b.dataset.adventure,achievementId:b.dataset.achievement,recipeId:b.dataset.recipe,...(b.dataset.choice!==undefined?{choice:Number(b.dataset.choice)}:{})});else if(b.id==='gather')action('gather');else if(b.id==='retry')start();});
 window.addEventListener('storage',e=>{if(!cloud&&e.key===storageKey&&!busy){try{state=localRead();render()}catch{showToast('Ошибка сохранения')}}});
 const bg=new Image();bg.onload=()=>document.querySelector('.scene').classList.add('has-art');bg.src='./assets/island.webp';
