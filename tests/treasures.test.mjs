@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh,normalize,apply,valid,RARE_FINDS,RARE_DROP_CHANCE} from '../docs/game.mjs';
+import {fresh,normalize,apply,valid,RARE_FINDS,RARE_DROP_CHANCE,RARE_FARM_FIND_CHANCE} from '../docs/game.mjs';
 
 const t=Date.parse('2026-12-29T12:00:00Z');
 const uuid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -32,4 +32,13 @@ test('client supplied drop values are ignored and invalid item instances are rej
  assert.equal(s.extras.finds.length,0);
  const legacy=structuredClone(s);delete legacy.extras.finds;assert.equal(normalize(legacy,t).extras.finds.length,0);
  assert.equal(valid({...s,extras:{...s.extras,finds:[{instanceId:'fake',itemId:RARE_FINDS[0].id,source:'fishing',obtainedAt:t}]}}),false);
+});
+
+test('farm harvest has a separate free 6% rare-find roll and stores farm as the source',()=>{
+ let s=fresh(t);s.farm.plots[0]={crop:'berry',readyAt:t};
+ s=apply(s,{type:'harvest',plot:0},t,{rareRoll:.01,instanceId:uuid(20),findChance:RARE_FARM_FIND_CHANCE});
+ assert.equal(s.extras.finds.length,1);assert.equal(s.extras.finds[0].source,'farm');assert.equal(s.extras.finds[0].itemId,RARE_FINDS[0].id);assert.equal(valid(s),true);
+ let miss=fresh(t);miss.farm.plots[0]={crop:'berry',readyAt:t};
+ miss=apply(miss,{type:'harvest',plot:0},t,{rareRoll:RARE_FARM_FIND_CHANCE,instanceId:uuid(21),findChance:RARE_FARM_FIND_CHANCE});
+ assert.equal(miss.extras.finds.length,0);assert.equal(miss.farm.food,2);
 });
