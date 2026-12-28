@@ -4,7 +4,7 @@ import {readFileSync,existsSync} from 'node:fs';
 import {fresh,apply,normalize,valid,PETS,skyAt,PLAY_LIMIT,PLAY_REWARD,restRemaining} from '../docs/game.mjs';
 const t=Date.parse('2026-12-28T12:00:00Z'),a=(s,type,extra={},now=t)=>apply(s,{type,...extra},now);
 test('v0.3 save upgrades without changing coins, farm, pets, inventory or revision',()=>{
- let s=a(fresh(t),'buy_item',{itemId:'bow'});s=a(s,'equip',{itemId:'bow',petId:'fox'});s=a(s,'plant',{plot:0,cropId:'apple'});delete s.world;
+ let s=a(fresh(t),'buy_item',{itemId:'bow'});s=a(s,'equip',{itemId:'bow',petId:'fox'});s=a(s,'plant',{plot:0,cropId:'apple'});delete s.world;delete s.journey;
  const old=structuredClone(s),n=normalize(s,t);for(const k in s)assert.deepEqual(n[k],old[k]);assert.deepEqual(s,old);assert.equal(n.world.house,0);assert.deepEqual(n.world.areas,['home']);
 });
 test('house levels charge exact price and rest has server cooldown, no extra XP',()=>{
