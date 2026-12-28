@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const root=new URL('../',import.meta.url);
+test('market listings are server-only, unique, removable and do not charge Stars',()=>{
+ const sql=readFileSync(new URL('supabase/migrations/202612290001_marketplace_foundation.sql',root),'utf8');
+ const api=readFileSync(new URL('supabase/functions/pet-api/index.ts',root),'utf8');
+ const html=readFileSync(new URL('docs/index.html',root),'utf8');
+ const app=readFileSync(new URL('docs/app.mjs',root),'utf8');
+ assert.match(sql,/instance_id uuid not null unique/);assert.match(sql,/enable row level security/i);assert.match(sql,/from anon, authenticated/);assert.match(sql,/security definer/);assert.match(sql,/revision = v_revision \+ 1/);
+ assert.match(sql,/market_cancel_listing/);assert.match(api,/verifyInitData/);assert.match(api,/market_list_item/);assert.match(api,/market_cancel_listing/);assert.match(api,/market_browse/);
+ assert.match(html,/id="market-price"/);assert.match(html,/id="market-board"/);assert.match(app,/data-market-list/);assert.match(app,/data-market-cancel/);assert.match(app,/Покупка скоро/);assert.doesNotMatch(app,/openInvoice\(/);
+});
