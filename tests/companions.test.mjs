@@ -34,7 +34,7 @@ test('reject corrupt extras and all real-payment actions',()=>{
 test('HTML binds all new controls and cache version; animation reduced-motion fallback exists',async()=>{
  const {readFileSync}=await import('node:fs');const html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../docs/style.css',import.meta.url),'utf8');
  for(const id of ['egg-nest','album','inventory','item-shop','pet-particles','pet-play','pet-pet','hero-pet','language'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
- assert.match(html,/app\.mjs\?v=110/);assert.match(html,/style\.css\?v=110/);assert.match(css,/prefers-reduced-motion:reduce/);for(const anim of ['breathe','wiggle','twirl','evolve','burst','eggRock','butterfly'])assert.match(css,new RegExp('@keyframes '+anim));
+ assert.match(html,/app\.mjs\?v=120/);assert.match(html,/style\.css\?v=120/);assert.match(css,/prefers-reduced-motion:reduce/);for(const anim of ['breathe','wiggle','twirl','evolve','burst','eggRock','butterfly'])assert.match(css,new RegExp('@keyframes '+anim));
 });
 test('rare finds are shown with disclosed chance and source in inventory',async()=>{
  const {readFileSync}=await import('node:fs');const app=readFileSync(new URL('../docs/app.mjs',import.meta.url),'utf8'),css=readFileSync(new URL('../docs/style.css',import.meta.url),'utf8');
