@@ -23,5 +23,10 @@ test('interface logic: starts, feeds, gathers, unlocks, navigates and reloads lo
  await click({dataset:{act:'plant',plot:'0',crop:'apple'}});assert.equal(el('coins').textContent,'45');assert.match(el('plots').innerHTML,/Яблоко/);
  await click({dataset:{tab:'quests'}});assert.equal(el('quests').hidden,false);assert.match(el('quest-list').innerHTML,/Покорми питомцев/);
  await click({dataset:{tab:'shop'}});assert.equal(el('shop').hidden,false);
+ assert.match(el('item-shop').innerHTML,/Лесной бантик/);
+ await click({dataset:{act:'buy_item',item:'bow'}});assert.equal(el('coins').textContent,'20');assert.match(el('inventory').innerHTML,/Лесной бантик/);
+ await click({dataset:{act:'equip',item:'bow',pet:'dragon'}});assert.match(el('hero-pet').innerHTML,/🎀/);assert.equal(el('island').hidden,false);
+ await click({id:'pet-play',dataset:{}});assert.match(el('pet-particles').innerHTML,/♥/);
+ await import('../docs/app.mjs?interface-test=3');assert.match(el('hero-pet').innerHTML,/🎀/);assert.equal(el('coins').textContent,'20');
  }finally{globalThis.setInterval=interval;globalThis.setTimeout=oldTimeout;}
 });

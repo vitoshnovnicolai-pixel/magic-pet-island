@@ -1,4 +1,4 @@
-export const VERSION='0.2.0';
+export const VERSION='0.3.0';
 export const PETS=[
  {id:'fox',name:'Луми',kind:'Лисёнок-листик',emoji:'🦊',cost:0,color:'#fce3bb',trait:'Любит тёплые солнечные лучи'},
  {id:'dragon',name:'Нуби',kind:'Облачный дракон',emoji:'🐲',cost:60,color:'#d4e9ff',trait:'Собирает облака в кармашки'},
@@ -19,6 +19,27 @@ export const QUESTS=[
  {id:'gather',label:'Собери монеты в саду',target:3,reward:30,emoji:'✦'},
  {id:'harvest',label:'Собери урожай',target:2,reward:40,emoji:'🌱'}
 ];
+export const ITEMS=[
+ {id:'bow',name:'Лесной бантик',icon:'🎀',cost:25,type:'wear'},
+ {id:'crown',name:'Звёздная корона',icon:'👑',cost:65,type:'wear'},
+ {id:'flower',name:'Цветочный венок',icon:'🌺',cost:45,type:'wear'},
+ {id:'lantern',name:'Волшебный фонарь',icon:'🏮',cost:35,type:'decor'},
+ {id:'fountain',name:'Радужный фонтан',icon:'⛲',cost:90,type:'decor'},
+ {id:'mushroom',name:'Сказочный гриб',icon:'🍄',cost:50,type:'decor'}
+];
+export const EGG_TIME=60000;
+export const petStage=p=>p.xp>=150?3:p.xp>=50?2:1;
+export const stageName=p=>['Малыш','Юный друг','Волшебный друг'][petStage(p)-1];
+export const eggRemaining=(egg,now=Date.now())=>egg?Math.max(0,egg.readyAt-now):0;
+const blankExtras=()=>({egg:null,items:[],equipped:{},decor:null});
+function validExtras(s){
+ if(!Object.hasOwn(s,'extras'))return true;
+ const e=s.extras;
+ if(!e||!Array.isArray(e.items)||new Set(e.items).size!==e.items.length||!e.items.every(id=>ITEMS.some(x=>x.id===id)))return false;
+ if(e.egg!==null&&(!e.egg||!PETS.some(p=>p.id===e.egg.petId&&p.cost>0)||Object.hasOwn(s.pets,e.egg.petId)||!int(e.egg.readyAt)))return false;
+ if(!e.equipped||typeof e.equipped!=='object'||Array.isArray(e.equipped)||!Object.entries(e.equipped).every(([pet,id])=>Object.hasOwn(s.pets,pet)&&e.items.includes(id)&&ITEMS.some(i=>i.id===id&&i.type==='wear')))return false;
+ return e.decor===null||e.items.includes(e.decor)&&ITEMS.some(i=>i.id===e.decor&&i.type==='decor');
+}
 export const FEED_COST=10,GATHER_REWARD=20,GATHER_COOLDOWN=30000;
 export const level=p=>1+Math.floor(p.xp/50);
 export const dayKey=(now=Date.now())=>new Date(now).toISOString().slice(0,10);
@@ -31,7 +52,8 @@ export function valid(s){
  if(!s||s.version!==1||!int(s.coins)||!int(s.revision)||!int(s.lastGather)||!s.pets||typeof s.pets!=='object'||Array.isArray(s.pets)||!Object.hasOwn(s.pets,'fox')||!Object.hasOwn(s.pets,s.selected)||!Object.entries(s.pets).every(([id,p])=>PETS.some(x=>x.id===id)&&p&&int(p.xp)&&int(p.fullness,0,100)&&int(p.lastFed)))return false;
  // Version 1 saves are intentionally supported; new fields are additive.
  const extension=['islandLevel','farm','daily'].filter(k=>Object.hasOwn(s,k));
- if(extension.length===0)return true;
+ if(!validExtras(s))return false;
+ if(extension.length===0)return !Object.hasOwn(s,'extras');
  if(extension.length!==3||!int(s.islandLevel,1,3)||!s.farm||!int(s.farm.food)||!Array.isArray(s.farm.plots)||s.farm.plots.length!==s.islandLevel+1)return false;
  if(!s.farm.plots.every(p=>p===null||p&&CROPS.some(c=>c.id===p.crop)&&int(p.readyAt)))return false;
  const d=s.daily;
@@ -41,6 +63,7 @@ export function normalize(s,now=Date.now()){
  if(!valid(s))throw new Error('Повреждённое сохранение');
  const t=structuredClone(s);
  if(!Object.hasOwn(t,'islandLevel')){t.islandLevel=1;t.farm={food:0,plots:[null,null]};t.daily=blankDaily(now);}
+ if(!Object.hasOwn(t,'extras'))t.extras=blankExtras();
  if(t.daily.day!==dayKey(now))t.daily=blankDaily(now);
  return t;
 }
@@ -56,6 +79,7 @@ export function apply(s,a,now=Date.now()){
   t.coins+=gatherReward(t);t.lastGather=now;progress(t,'gather');
  }else if(a.type==='unlock'){
   if(!pet||Object.hasOwn(t.pets,pet.id))throw new Error('Питомец уже открыт или не найден');
+  if(t.extras.egg?.petId===pet.id)throw new Error('Этот питомец уже ждёт в яйце');
   if(t.coins<pet.cost)throw new Error('Недостаточно монет');
   t.coins-=pet.cost;t.pets[pet.id]={xp:0,fullness:55,lastFed:now};t.selected=pet.id;
  }else if(a.type==='select'){
@@ -82,6 +106,33 @@ export function apply(s,a,now=Date.now()){
   const q=QUESTS.find(q=>q.id===a.questId);
   if(!q||t.daily.counts[q.id]<q.target||t.daily.claimed.includes(q.id))throw new Error('Награда пока недоступна');
   t.daily.claimed.push(q.id);t.coins+=q.reward;
+ }else if(a.type==='start_egg'){
+  if(!pet||pet.cost===0||Object.hasOwn(t.pets,pet.id)||t.extras.egg)throw new Error('Выбери ещё не открытого питомца и свободное гнездо');
+  if(t.coins<pet.cost)throw new Error('Недостаточно монет');
+  t.coins-=pet.cost;t.extras.egg={petId:pet.id,readyAt:now+EGG_TIME};
+ }else if(a.type==='hatch'){
+  const e=t.extras.egg;
+  if(!e||eggRemaining(e,now)>0||Object.hasOwn(t.pets,e.petId))throw new Error('Яйцо ещё не готово');
+  t.pets[e.petId]={xp:0,fullness:55,lastFed:now};t.selected=e.petId;t.extras.egg=null;
+ }else if(a.type==='buy_item'){
+  const item=ITEMS.find(i=>i.id===a.itemId);
+  if(!item||t.extras.items.includes(item.id))throw new Error('Предмет уже есть или не найден');
+  if(t.coins<item.cost)throw new Error('Недостаточно монет');
+  t.coins-=item.cost;t.extras.items.push(item.id);
+ }else if(a.type==='equip'){
+  const item=ITEMS.find(i=>i.id===a.itemId&&i.type==='wear');
+  if(!pet||!Object.hasOwn(t.pets,pet.id)||!item||!t.extras.items.includes(item.id))throw new Error('Предмет или питомец недоступен');
+  t.extras.equipped[pet.id]=item.id;
+ }else if(a.type==='unequip'){
+  if(!pet||!Object.hasOwn(t.pets,pet.id)||!Object.hasOwn(t.extras.equipped,pet.id))throw new Error('Нет аксессуара');
+  delete t.extras.equipped[pet.id];
+ }else if(a.type==='place_decor'){
+  const item=ITEMS.find(i=>i.id===a.itemId&&i.type==='decor');
+  if(!item||!t.extras.items.includes(item.id))throw new Error('Украшение недоступно');
+  t.extras.decor=item.id;
+ }else if(a.type==='remove_decor'){
+  if(t.extras.decor===null)throw new Error('Нет украшения');
+  t.extras.decor=null;
  }else if(a.type==='upgrade'){
   const cost=upgradeCost(t);
   if(cost===null)throw new Error('Остров полностью улучшен');
