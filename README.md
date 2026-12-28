@@ -1,7 +1,10 @@
-# Magic Pet Island v1.1.0
+# Magic Pet Island v1.2.0
 Мобильная Telegram Mini App на русском языке. Самостоятельный проект, не связан с Last Shelter 2077.
 
 План следующих этапов: [ROADMAP.md](ROADMAP.md).
+
+## Что нового в v1.2.0
+Добавлен первый безопасный этап рынка находок. Владельцы редких предметов могут выставить объявление за Stars или снять его; при выставлении предмет атомарно убирается из сохранения, при снятии возвращается. Витрина показывает объявления и помечает свои. Реальная покупка, перевод Stars и комиссия пока выключены — оплата не списывается. Supabase получил таблицу с RLS и серверные RPC; Edge Function использует Telegram HMAC и атомарные операции. Существующий прогресс и Last Shelter 2077 не затрагиваются.
 
 ## Что нового в v1.1.0
 Добавлено переключение русского и английского языков. При первом запуске выбирается язык Telegram, а если он недоступен — язык браузера; игрок может изменить выбор вручную. Язык сохраняется на устройстве отдельно от облачного прогресса. Новые языки можно добавлять отдельными словарями.
@@ -65,7 +68,7 @@ python -m http.server 8080 --directory docs
 ```powershell
 git init -b main
 git add .
-git commit -m "Magic Pet Island v1.1.0"
+git commit -m "Magic Pet Island v1.2.0"
 git remote add origin https://github.com/ВАШ_ЛОГИН/magic-pet-island.git
 git push -u origin main
 ```
@@ -85,7 +88,7 @@ https://ВАШ_ЛОГИН.github.io/magic-pet-island/
 ## 4. Отдельный Supabase (облачное сохранение)
 Не запускайте миграцию и не меняйте функции в проекте Last Shelter 2077.
 1. На https://supabase.com/dashboard создайте НОВЫЙ проект magic-pet-island. Запишите его Project Reference, дождитесь готовности.
-2. SQL Editor → New query. Вставьте полный текст файла supabase/migrations/202612280001_magic_pet.sql и нажмите Run. Проверьте наличие magic_pet_players в Table Editor. RLS включён, доступ клиентским ролям запрещён.
+2. SQL Editor → New query. Для исходной схемы примените supabase/migrations/202612280001_magic_pet.sql. Затем примените миграции рынка 202612290001_marketplace_foundation.sql и 202612290002_marketplace_viewer_scope.sql. Проверьте таблицы magic_pet_players и market_listings. Для уже обновлённого проекта не повторяйте применённые миграции.
 3. Установите Supabase CLI по официальной инструкции https://supabase.com/docs/guides/local-development/cli/getting-started (на Windows удобно использовать Scoop либо npx supabase с Node 20+).
 4. В PowerShell из корня архива выполните:
 ```powershell
@@ -138,7 +141,7 @@ Node.js 24+:
 ```powershell
 npm test
 ```
-Результат v1.1.0: 58 из 58 успешно. Проверены экономика, сохранения, редкие находки, переключение языка, валидация, аутентификация, API с имитацией REST и интерфейсная логика с имитацией DOM.
+Результат v1.2.0: 58 из 58 успешно. Проверены экономика, сохранения, редкие находки, рынок объявлений, переключение языка, валидация, аутентификация, API с имитацией REST и интерфейсная логика с имитацией DOM.
 Реальный браузерный тест включён, но в среде сборки Chromium не стартовал (нет исполняемого файла). На Windows:
 ```powershell
 npm install --no-save playwright
