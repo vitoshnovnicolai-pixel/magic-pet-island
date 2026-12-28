@@ -1,4 +1,4 @@
-export const VERSION='1.3.0';
+export const VERSION='1.4.0';
 export const PETS=[
  {id:'fox',name:'Луми',kind:'Лисёнок-листик',emoji:'🦊',cost:0,color:'#fce3bb',trait:'Любит тёплые солнечные лучи'},
  {id:'dragon',name:'Нуби',kind:'Облачный дракон',emoji:'🐲',cost:60,color:'#d4e9ff',trait:'Собирает облака в кармашки'},
@@ -56,7 +56,7 @@ export const HOUSE_COSTS=[75,150],REST_COOLDOWN=60000,PLAY_REWARD=15,PLAY_LIMIT=
 export const SYMBOLS=['🍃','⭐','🌸','💧'];
 export const MATCH_SYMBOLS=['🌈','🫐','🍀','⭐','🍓','🐚','🌙','💎'],MATCH_LIMIT=3,MATCH_REWARD=25,MATCH_TILES=16;
 export const FISH_TYPES=[{id:'minnow',label:'Серебряная рыбка',icon:'🐟',reward:12,xp:3},{id:'koi',label:'Золотой карп',icon:'🐠',reward:20,xp:5},{id:'starfish',label:'Морская звезда',icon:'⭐',reward:30,xp:8}],FISH_LIMIT=5,FISH_BITE_DELAY=4000,FISH_WINDOW=7000;
-export const RARE_DROP_CHANCE=.18,RARE_FARM_FIND_CHANCE=.06;
+export const RARE_DROP_CHANCE=.18,RARE_FARM_FIND_CHANCE=.06,WEEKLY_FIND_GOAL=5;
 export const RARE_FINDS=[
  {id:'moon-pearl',name:'Лунная жемчужина',icon:'🌙',rarity:'Редкая'},
  {id:'cloud-feather',name:'Пёрышко облачного грифона',icon:'🪶',rarity:'Редкая'},
@@ -123,7 +123,8 @@ export const bondOf=(s,id)=>s.journey.bonds[id]?.points??0;
 export const careRemaining=(s,id,now=Date.now())=>s.journey.bonds[id]?Math.max(0,CARE_COOLDOWN-(now-s.journey.bonds[id].lastCare)):0;
 export const tripRemaining=(s,now=Date.now())=>s.journey.trip?Math.max(0,s.journey.trip.readyAt-now):0;
 const journeyDaily=now=>({day:dayKey(now),counts:{care:0,adventure:0},claimed:[]});
-const blankJourney=now=>({trip:null,completed:0,bonds:{},achievements:[],materials:{petal:0,crystal:0,pearl:0},daily:journeyDaily(now)});
+const blankWeekly=now=>({week:weekKey(now),claims:0,rewardClaimed:false});
+const blankJourney=now=>({trip:null,completed:0,bonds:{},achievements:[],materials:{petal:0,crystal:0,pearl:0},daily:journeyDaily(now),weekly:blankWeekly(now)});
 function validJourney(s){
  if(!Object.hasOwn(s,'journey'))return true;
  const j=s.journey;
@@ -131,7 +132,9 @@ function validJourney(s){
  if(j.trip!==null&&(!j.trip||!ADVENTURES.some(a=>a.id===j.trip.id&&s.world?.areas.includes(a.area))||!Object.hasOwn(s.pets,j.trip.petId)||!int(j.trip.readyAt)))return false;
  if(!Array.isArray(j.achievements)||new Set(j.achievements).size!==j.achievements.length||!j.achievements.every(id=>ACHIEVEMENTS.some(a=>a.id===id)))return false;
  const d=j.daily;
- return !!d&&typeof d.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d.day)&&d.counts&&JOURNEY_QUESTS.every(q=>int(d.counts[q.id],0,q.target))&&Array.isArray(d.claimed)&&new Set(d.claimed).size===d.claimed.length&&d.claimed.every(id=>JOURNEY_QUESTS.some(q=>q.id===id&&d.counts[id]>=q.target));
+ const dailyOk=!!d&&typeof d.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d.day)&&d.counts&&JOURNEY_QUESTS.every(q=>int(d.counts[q.id],0,q.target))&&Array.isArray(d.claimed)&&new Set(d.claimed).size===d.claimed.length&&d.claimed.every(id=>JOURNEY_QUESTS.some(q=>q.id===id&&d.counts[id]>=q.target));
+ if(!dailyOk)return false;if(!Object.hasOwn(j,'weekly'))return true;
+ const w=j.weekly;return !!w&&typeof w==='object'&&typeof w.week==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(w.week)&&int(w.claims,0,WEEKLY_FIND_GOAL)&&typeof w.rewardClaimed==='boolean'&&(!w.rewardClaimed||w.claims>=WEEKLY_FIND_GOAL);
 }
 function journeyProgress(s,id){const q=JOURNEY_QUESTS.find(q=>q.id===id);s.journey.daily.counts[id]=Math.min(q.target,s.journey.daily.counts[id]+1);}
 export const EGG_TIME=60000;
@@ -145,12 +148,13 @@ function validExtras(s){
  if(!e||!Array.isArray(e.items)||new Set(e.items).size!==e.items.length||!e.items.every(id=>ITEMS.some(x=>x.id===id)||CRAFTED_ITEMS.some(x=>x.id===id)))return false;
  if(e.egg!==null&&(!e.egg||!PETS.some(p=>p.id===e.egg.petId&&p.cost>0)||Object.hasOwn(s.pets,e.egg.petId)||!int(e.egg.readyAt)))return false;
  if(!e.equipped||typeof e.equipped!=='object'||Array.isArray(e.equipped)||!Object.entries(e.equipped).every(([pet,id])=>Object.hasOwn(s.pets,pet)&&e.items.includes(id)&&ITEMS.some(i=>i.id===id&&i.type==='wear')))return false;
- if(Object.hasOwn(e,'finds')&&(!Array.isArray(e.finds)||e.finds.length>1000||new Set(e.finds.map(x=>x?.instanceId)).size!==e.finds.length||!e.finds.every(x=>x&&typeof x==='object'&&RARE_FINDS.some(i=>i.id===x.itemId)&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x.instanceId)&&['adventure','fishing','farm'].includes(x.source)&&int(x.obtainedAt))))return false;
+ if(Object.hasOwn(e,'finds')&&(!Array.isArray(e.finds)||e.finds.length>1000||new Set(e.finds.map(x=>x?.instanceId)).size!==e.finds.length||!e.finds.every(x=>x&&typeof x==='object'&&RARE_FINDS.some(i=>i.id===x.itemId)&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x.instanceId)&&['adventure','fishing','farm','quest'].includes(x.source)&&int(x.obtainedAt))))return false;
  return e.decor===null||e.items.includes(e.decor)&&(ITEMS.some(i=>i.id===e.decor&&i.type==='decor')||CRAFTED_ITEMS.some(i=>i.id===e.decor));
 }
 export const FEED_COST=10,GATHER_REWARD=20,GATHER_COOLDOWN=30000;
 export const level=p=>1+Math.floor(p.xp/50);
 export const dayKey=(now=Date.now())=>new Date(now).toISOString().slice(0,10);
+export const weekKey=(now=Date.now())=>{const d=new Date(now);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10);};
 export const upgradeCost=s=>[100,220][s.islandLevel-1]??null;
 export const gatherReward=s=>GATHER_REWARD+5*((s.islandLevel??1)-1);
 const int=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -179,6 +183,7 @@ export function normalize(s,now=Date.now()){
  if(!Object.hasOwn(t,'journey'))t.journey=blankJourney(now);
  if(!Object.hasOwn(t.journey,'materials'))t.journey.materials={petal:0,crystal:0,pearl:0};
  if(t.journey.daily.day!==dayKey(now))t.journey.daily=journeyDaily(now);
+ if(!Object.hasOwn(t.journey,'weekly'))t.journey.weekly=blankWeekly(now);else if(t.journey.weekly.week!==weekKey(now))t.journey.weekly=blankWeekly(now);
  if(t.world.play.day!==dayKey(now))t.world.play=blankPlay(now);
  if(t.world.match.day!==dayKey(now))t.world.match=blankMatch(now);
  if(t.world.fishing.day!==dayKey(now))t.world.fishing=blankFishing(now);
@@ -231,6 +236,7 @@ export function apply(s,a,now=Date.now(),options={}){
   const q=QUESTS.find(q=>q.id===a.questId);
   if(!q||t.daily.counts[q.id]<q.target||t.daily.claimed.includes(q.id))throw new Error('Награда пока недоступна');
   t.daily.claimed.push(q.id);t.coins+=q.reward;
+  if(!t.journey.weekly.rewardClaimed){t.journey.weekly.claims=Math.min(WEEKLY_FIND_GOAL,t.journey.weekly.claims+1);if(t.journey.weekly.claims>=WEEKLY_FIND_GOAL){const find=awardRareFind(t,'quest',now,{...options,findChance:1});if(find)t.journey.weekly.rewardClaimed=true;}}
  }else if(a.type==='start_egg'){
   if(!pet||pet.cost===0||Object.hasOwn(t.pets,pet.id)||t.extras.egg)throw new Error('Выбери ещё не открытого питомца и свободное гнездо');
   if(t.coins<pet.cost)throw new Error('Недостаточно монет');
