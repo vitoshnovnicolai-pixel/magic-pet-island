@@ -11,7 +11,7 @@ test('Edge Function handler: authentication, creation, server authority, revisio
  assert.equal(opts.headers.Authorization,'Bearer fake-key');
  if(opts.method==='GET')return Response.json(rows.has(id)?[structuredClone(rows.get(id))]:[]);
  const body=JSON.parse(opts.body);
- if(opts.method==='POST'){if(!rows.has(body.telegram_id))rows.set(body.telegram_id,body);return new Response(null,{status:204});}
+ if(opts.method==='POST'){if(!rows.has(body.telegram_id))rows.set(body.telegram_id,body);return new Response(null,{status:201});}
  if(opts.method==='PATCH'){const row=rows.get(id);if(!row||String(row.revision)!==rev)return Response.json([]);rows.set(id,{...row,...body});return Response.json([rows.get(id)]);}
  throw Error('bad mock');
  };
