@@ -14,6 +14,7 @@ test('interface logic: starts, feeds, gathers, unlocks, navigates and reloads lo
  try{
  await import('../docs/app.mjs?interface-test=1');
  assert.equal(el('coins').textContent,'100');assert.equal(el('loading').hidden,true);
+ el('language').value='en';listeners.change({target:el('language')});assert.equal(data.get('magic-pet-island:language'),'en');el('language').value='ru';listeners.change({target:el('language')});assert.equal(data.get('magic-pet-island:language'),'ru');
  await click({dataset:{act:'feed',pet:'fox'}});assert.equal(el('coins').textContent,'90');assert.equal(el('fullness').textContent,'80%');
  await click({id:'gather',dataset:{}});assert.equal(el('coins').textContent,'110');assert.equal(el('gather').disabled,true);
  await click({dataset:{tab:'collection'}});assert.equal(el('collection').hidden,false);assert.equal(el('island').hidden,true);
