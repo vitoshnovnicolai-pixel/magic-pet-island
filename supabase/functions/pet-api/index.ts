@@ -9,7 +9,8 @@ const token=Deno.env.get('BOT_TOKEN');
 async function db(path:string,method='GET',body?:unknown,prefer?:string){
  const res=await fetch(url+'/rest/v1/magic_pet_players'+path,{method,headers:{apikey:key!,Authorization:'Bearer '+key,'Content-Type':'application/json',...(prefer?{Prefer:prefer}:{})},body:body===undefined?undefined:JSON.stringify(body)});
  if(!res.ok)throw new Error('database failure');
- return res.status===204?null:await res.json();
+ if(res.status===204||prefer?.split(',').some(p=>p.trim()==='return=minimal'))return null;
+ return await res.json();
 }
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
