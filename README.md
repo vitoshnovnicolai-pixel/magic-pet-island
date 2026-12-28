@@ -88,7 +88,7 @@ https://ВАШ_ЛОГИН.github.io/magic-pet-island/
 ## 4. Отдельный Supabase (облачное сохранение)
 Не запускайте миграцию и не меняйте функции в проекте Last Shelter 2077.
 1. На https://supabase.com/dashboard создайте НОВЫЙ проект magic-pet-island. Запишите его Project Reference, дождитесь готовности.
-2. SQL Editor → New query. Для исходной схемы примените supabase/migrations/202612280001_magic_pet.sql. Затем примените миграции рынка 202612290001_marketplace_foundation.sql и 202612290002_marketplace_viewer_scope.sql. Проверьте таблицы magic_pet_players и market_listings. Для уже обновлённого проекта не повторяйте применённые миграции.
+2. SQL Editor → New query. Для исходной схемы примените supabase/migrations/202612280001_magic_pet.sql. Затем примените миграции рынка 202612290001_marketplace_foundation.sql, 202612290002_marketplace_viewer_scope.sql и 202612290003_marketplace_revision_sync.sql и 202612290004_marketplace_relisting.sql. Проверьте таблицы magic_pet_players и market_listings. Для уже обновлённого проекта не повторяйте применённые миграции.
 3. Установите Supabase CLI по официальной инструкции https://supabase.com/docs/guides/local-development/cli/getting-started (на Windows удобно использовать Scoop либо npx supabase с Node 20+).
 4. В PowerShell из корня архива выполните:
 ```powershell
@@ -141,7 +141,7 @@ Node.js 24+:
 ```powershell
 npm test
 ```
-Результат v1.2.0: 58 из 58 успешно. Проверены экономика, сохранения, редкие находки, рынок объявлений, переключение языка, валидация, аутентификация, API с имитацией REST и интерфейсная логика с имитацией DOM.
+Результат v1.2.0: 59 из 59 успешно. Проверены экономика, сохранения, редкие находки, рынок объявлений, переключение языка, валидация, аутентификация, API с имитацией REST и интерфейсная логика с имитацией DOM.
 Реальный браузерный тест включён, но в среде сборки Chromium не стартовал (нет исполняемого файла). На Windows:
 ```powershell
 npm install --no-save playwright
