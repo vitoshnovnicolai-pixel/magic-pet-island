@@ -38,5 +38,6 @@ test('interface logic: starts, feeds, gathers, unlocks, navigates and reloads lo
  const tripSave=JSON.parse(data.get('magic-pet-island:v1:local'));tripSave.journey.trip.readyAt=Date.now()-1;data.set('magic-pet-island:v1:local',JSON.stringify(tripSave));
  await import('../docs/app.mjs?interface-test=4');await click({dataset:{act:'adventure_claim'}});assert.equal(el('coins').textContent,'60');assert.match(el('achievement-count').textContent,/0 \/ 8/);
  await click({dataset:{act:'achievement_claim',achievement:'first_trip'}});assert.equal(el('coins').textContent,'80');
+ await click({dataset:{act:'fish_start'}});assert.match(el('fishing-card').innerHTML,/Ждём поклёвку/);const fishSave=JSON.parse(data.get('magic-pet-island:v1:local'));fishSave.world.fishing.round.biteAt=Date.now()-1;fishSave.world.fishing.round.expiresAt=fishSave.world.fishing.round.biteAt+7000;data.set('magic-pet-island:v1:local',JSON.stringify(fishSave));await import('../docs/app.mjs?interface-test=5');assert.equal(el('fishing-action').disabled,false);await click({dataset:{act:'fish_pull'}});assert.equal(JSON.parse(data.get('magic-pet-island:v1:local')).world.fishing.catches,1);
  }finally{globalThis.setInterval=interval;globalThis.setTimeout=oldTimeout;}
 });

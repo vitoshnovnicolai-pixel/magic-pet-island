@@ -1,4 +1,4 @@
-import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS,MATCH_SYMBOLS,MATCH_LIMIT,MATCH_REWARD} from './game.mjs?v=080';
+import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS,MATCH_SYMBOLS,MATCH_LIMIT,MATCH_REWARD,FISH_TYPES,FISH_LIMIT,fishBiteRemaining,fishWindowRemaining} from './game.mjs?v=090';
 const $=id=>document.getElementById(id);
 const tg=window.Telegram?.WebApp;
 try{tg?.ready();tg?.expand()}catch{}
@@ -20,7 +20,7 @@ function soundUI(){const b=$('sound');b.textContent=soundOn?'🔊':'🔇';b.setA
 function audioReady(){if(!soundOn)return;try{const A=window.AudioContext||window.webkitAudioContext;if(A){ctx??=new A();if(ctx.state==='suspended')ctx.resume().catch(()=>{});}}catch{}}
 function fx(type){
  if(!soundOn||!ctx||ctx.state!=='running')return;
- try{const t=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';const tones={match_flip:[480,900],match_clear:[300,220],plant:[280,440],harvest:[480,1000],feed:[320,185],feed_crop:[320,185],play_choose:[640,1100],build_house:[260,520],rest:[340,285],open_area:[440,880],visit_area:[440,740],hatch:[550,1200],care:[450,720],adventure_start:[300,650],adventure_claim:[650,1200],achievement_claim:[520,1100],craft:[650,1200]};const [a,b]=tones[type]||[520,900];osc.frequency.setValueAtTime(a,t);osc.frequency.exponentialRampToValueAtTime(b,t+.12);gain.gain.setValueAtTime(.055,t);gain.gain.exponentialRampToValueAtTime(.001,t+.18);osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.19);}catch{}
+ try{const t=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';const tones={match_flip:[480,900],match_clear:[300,220],plant:[280,440],harvest:[480,1000],feed:[320,185],feed_crop:[320,185],play_choose:[640,1100],build_house:[260,520],rest:[340,285],open_area:[440,880],visit_area:[440,740],hatch:[550,1200],care:[450,720],adventure_start:[300,650],adventure_claim:[650,1200],achievement_claim:[520,1100],craft:[650,1200],fish_start:[260,420],fish_pull:[520,1150]};const [a,b]=tones[type]||[520,900];osc.frequency.setValueAtTime(a,t);osc.frequency.exponentialRampToValueAtTime(b,t+.12);gain.gain.setValueAtTime(.055,t);gain.gain.exponentialRampToValueAtTime(.001,t+.18);osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.19);}catch{}
 }
 function showToast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3000);}
 function bubble(message){$('bubble').textContent=message;$('bubble').hidden=false;clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>$('bubble').hidden=true,1800);}
@@ -89,12 +89,24 @@ function renderWorld(){
  $('area-list').innerHTML=AREAS.map(a=>'<article class="area-card area-'+a.id+'"><div class="area-cover"></div><strong>'+a.icon+' '+a.name+'</strong><button class="secondary" data-act="'+(w.areas.includes(a.id)?'visit_area':'open_area')+'" data-area="'+a.id+'" '+disabled(busy||a.id===w.area||(!w.areas.includes(a.id)&&state.coins<a.cost))+'>'+(a.id===w.area?'Ты здесь':w.areas.includes(a.id)?'Посетить':'Открыть · ✦ '+a.cost)+'</button></article>').join('');
  const g=w.play,r=g.round;
  $('game-card').innerHTML='<div class="upgrade-row"><span class="upgrade-art">🧩</span><div><h2>Найди символ</h2><small>Награды: '+g.wins+' / '+PLAY_LIMIT+' сегодня · +'+PLAY_REWARD+' ✦ за раунд</small></div></div><p>Помоги питомцу найти такой же символ. Три верных ответа — награда. Без штрафов и таймера.</p>'+(r?'<div class="game-target"><span>'+SYMBOLS[r.sequence[r.step]]+'</span><small>Шаг '+(r.step+1)+' / 3</small></div><div class="symbol-grid">'+SYMBOLS.map((sym,i)=>'<button class="secondary" data-act="play_choose" data-choice="'+i+'" '+disabled(busy)+'>'+sym+'</button>').join('')+'</div>':g.wins>=PLAY_LIMIT?'<p>Все награды на сегодня получены.</p>':'<button class="primary" data-act="play_start" '+disabled(busy)+'>Играть</button>');
- renderMatch();
+ renderMatch();renderFishing();
 }
 function renderMatch(){
  const m=state.world.match,r=m.round;
  $('match-card').innerHTML=`<div class="upgrade-row"><span class="upgrade-art">🎲</span><div><h2>Сложи одинаковые кубики</h2><small>${m.wins} / ${MATCH_LIMIT} наград сегодня · +${MATCH_REWARD} ✦ за поле</small></div></div><p>Открывай пары. Найди все восемь, чтобы собрать поле и получить монеты.</p>${r?`<div class="match-score">Ходы: ${r.moves} · пары: ${r.matched.length/2} / 8</div><div class="cube-board">${r.board.map((id,i)=>{const shown=r.matched.includes(i)||r.open.includes(i),matched=r.matched.includes(i);return `<button class="cube ${shown?'revealed':''} ${matched?'matched':''}" data-act="match_flip" data-tile="${i}" aria-label="${shown?MATCH_SYMBOLS[id]:'Закрытый кубик'}" ${disabled(busy||matched||r.open.includes(i)||r.open.length>=2)}>${shown?MATCH_SYMBOLS[id]:'✦'}</button>`}).join('')}</div>`:m.wins>=MATCH_LIMIT?'<div class="match-done">🏆 Все награды на сегодня собраны!</div>':'<button class="primary" data-act="match_start" '+disabled(busy)+'>Начать игру</button>'}`;
  if(r?.open.length===2&&r.board[r.open[0]]!==r.board[r.open[1]]&&mismatchTimer===0){mismatchTimer=setTimeout(()=>{mismatchTimer=0;const now=state?.world.match.round;if(now?.open.length===2&&now.board[now.open[0]]!==now.board[now.open[1]])action('match_clear');},850);}
+}
+function renderFishing(){
+ const f=state.world.fishing,r=f.round,spent=f.casts>=FISH_LIMIT;
+ $('fishing-card').innerHTML=`<div class="upgrade-row"><span class="upgrade-art">🎣</span><div><h2>Рыбалка у водопада</h2><small>Забросы ${f.casts}/${FISH_LIMIT} · поймано ${f.catches}</small></div></div><p>Забрось удочку и следи за поплавком. Улов приносит монеты и опыт питомцу.</p>${r?`<div id="fishing-status" class="fishing-status" aria-live="polite"></div><button id="fishing-action" class="primary fishing-action" data-act="fish_pull" ${disabled(busy)}>Ждём поклёвку…</button>`:spent?'<div class="match-done">🐟 До новых забросов — завтра!</div>':'<button id="fishing-action" class="primary fishing-action" data-act="fish_start" '+disabled(busy)+'>🎣 Забросить удочку</button>'}`;
+ tickFishing();
+}
+function tickFishing(){
+ const f=state?.world?.fishing,r=f?.round,button=$('fishing-action'),status=$('fishing-status');if(!r||!button)return;const now=Date.now(),bite=fishBiteRemaining(r,now),left=fishWindowRemaining(r,now);
+ if(status)status.className='fishing-status '+(bite?'waiting':left?'biting':'missed');
+ if(bite){if(status)status.textContent='Поплавок тихо качается… '+Math.ceil(bite/1000)+' сек.';button.dataset.act='fish_pull';button.disabled=busy;button.textContent='Ждём поклёвку…';}
+ else if(left){if(status)status.textContent='Поклёвка! Подсекай скорее!';button.dataset.act='fish_pull';button.disabled=busy;button.textContent='Подсечь!';}
+ else{if(status)status.textContent='Рыбка уплыла — этот заброс потрачен.';button.dataset.act='fish_start';button.disabled=busy||f.casts>=FISH_LIMIT;button.textContent=f.casts>=FISH_LIMIT?'На сегодня хватит':'Забросить ещё раз';}
 }
 function updateSky(){
  const sky=skyAt(),el=$('scene');el.setAttribute('data-period',sky.period);el.setAttribute('data-weather',sky.weather);
@@ -134,7 +146,7 @@ function tick(){
  state.farm.plots.forEach((p,i)=>{if(!p)return;const t=Math.ceil(cropRemaining(p)/1000),label=$('plot-time-'+i),btn=$('harvest-'+i);if(label)label.textContent=t?'Растёт · '+t+' сек.':'✨ Урожай готов';if(btn)btn.disabled=busy||t>0;const art=$('plot-art-'+i),crop=CROPS.find(c=>c.id===p.crop),ratio=Math.max(0,Math.min(1,1-cropRemaining(p)/crop.duration));if(art){art.dataset.stage=ratio<.34?'1':ratio<.68?'2':'3';art.style?.setProperty?.('--growth',Math.round(ratio*100)+'%');const bar=art.parentElement?.querySelector('.crop-progress i');if(bar)bar.style.width=Math.round(ratio*100)+'%';}});
  if(state.extras.egg){const t=Math.ceil(eggRemaining(state.extras.egg)/1000),label=$('egg-time'),btn=$('hatch');if(label)label.textContent=t?'ещё '+t+' сек.':'готово!';if(btn)btn.disabled=busy||t>0;}
  const rest=$('rest');if(rest){const t=Math.ceil(restRemaining(state)/1000);rest.disabled=busy||fullness(state.pets[state.selected])===100||t>0;rest.textContent=t?'Отдых через '+t+' сек.':'Отдохнуть';}
- tickJourney();if(!busy&&(state.world.play.day!==dayKey()||state.daily.day!==dayKey()||state.journey.daily.day!==dayKey())){state=normalize(state);renderWorld();renderQuests();renderJourney();}
+ tickJourney();tickFishing();if(!busy&&(state.world.play.day!==dayKey()||state.world.fishing.day!==dayKey()||state.daily.day!==dayKey()||state.journey.daily.day!==dayKey())){state=normalize(state);renderWorld();renderQuests();renderJourney();}
 }
 function switchTab(next){if(!['island','collection','farm','quests','adventures','shop'].includes(next))return;tab=next;document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==tab);document.querySelectorAll('nav button').forEach(el=>el.dataset.tab===tab?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current'));window.scrollTo(0,0);}
 async function action(type,petId,extra={}){
@@ -158,6 +170,8 @@ async function action(type,petId,extra={}){
  if(type==='rest'){showToast('Питомец отдохнул!');animate('wiggle');}
  if(type==='open_area'||type==='visit_area'){showToast('Привет, новые места!');switchTab('island');}
  if(type==='match_flip'){const prev=previous.world.match,now=state.world.match;if(now.wins>prev.wins){showToast('Все пары собраны! +'+MATCH_REWARD+' монет 🧩');animate('evolve');}else showToast('Кубик открыт!');}
+ if(type==='fish_start')showToast('Удочка заброшена. Следи за поплавком! 🎣');
+ if(type==='fish_pull'){const fish=FISH_TYPES.find(x=>x.id===previous.world.fishing.round?.fishId);showToast(fish.icon+' '+fish.label+'! +'+fish.reward+' монет · +'+fish.xp+' XP');animate('happy');}
  if(type==='play_choose'){if(!state.world.play.round){showToast('Раунд завершён! +'+PLAY_REWARD+' монет');animate('evolve');}else showToast('Верно!');}
  if(type==='start_egg')showToast('Яйцо в гнезде! Вылупится через минуту.');
  if(type==='hatch'){showToast('Новый друг вылупился! ✨');switchTab('island');animate('evolve');}

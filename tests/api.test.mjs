@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
-import {fresh} from '../docs/game.mjs';
+import {fresh,FISH_WINDOW} from '../docs/game.mjs';
 test('Edge Function handler: authentication, creation, server authority, revision conflict, separate accounts (mock REST)',async()=>{
  const token='111:FAKE', env={SUPABASE_URL:'https://example.invalid',SUPABASE_SERVICE_ROLE_KEY:'fake-key',BOT_TOKEN:token};
  let handle;const nativeFetch=globalThis.fetch,rows=new Map();
@@ -16,7 +16,7 @@ test('Edge Function handler: authentication, creation, server authority, revisio
  throw Error('bad mock');
  };
  function init(id){const fields={auth_date:String(Math.floor(Date.now()/1000)),user:JSON.stringify({id})};const check='auth_date='+fields.auth_date+'\nuser='+fields.user;const secret=createHmac('sha256','WebAppData').update(token).digest();return new URLSearchParams({...fields,hash:createHmac('sha256',secret).update(check).digest('hex')}).toString();}
- async function call(action,initData=init(101)){const res=await handle(new Request('https://example.invalid',{method:'POST',body:JSON.stringify({initData,action:{clientVersion:"0.4.0",...action}})}));return [res.status,await res.json()];}
+ async function call(action,initData=init(101)){const res=await handle(new Request('https://example.invalid',{method:'POST',body:JSON.stringify({initData,action:{clientVersion:"0.5.0",...action}})}));return [res.status,await res.json()];}
  try{
  await import('../supabase/functions/pet-api/index.ts');
  assert.equal((await call({type:'load'},'fake'))[0],401);
@@ -28,7 +28,7 @@ test('Edge Function handler: authentication, creation, server authority, revisio
  assert.equal((await call({type:'gather',expectedRevision:1}))[1].state.coins,110);
  assert.equal((await call({type:'gather',expectedRevision:2}))[0],400);
  assert.equal(rows.size,2);
- const old=fresh();delete old.farm;delete old.daily;delete old.islandLevel;delete old.extras;delete old.world;old.revision=5;old.coins=60;
+ const old=fresh();delete old.farm;delete old.daily;delete old.islandLevel;delete old.extras;delete old.world;delete old.journey;old.revision=5;old.coins=60;
  rows.set('103',{telegram_id:'103',state:old,revision:5});
  const legacyInit=init(103);
  let load=await call({type:'load'},legacyInit);assert.equal(load[1].state.coins,60);assert.equal(load[1].state.farm.plots.length,2);assert.equal(rows.get('103').state.farm,undefined);
@@ -64,5 +64,18 @@ test('Edge Function handler: authentication, creation, server authority, revisio
  assert.equal(play[1].state.world.play.wins,1);
  assert.equal((await call({type:'unlock',petId:'unicorn',expectedRevision:20},legacyInit))[1].state.selected,'unicorn');
  assert.equal((await call({type:'load',clientVersion:'0.3.0'},legacyInit))[0],409);
+ assert.equal((await call({type:'care',petId:'unicorn',careId:'brush',clientVersion:'0.4.0',expectedRevision:21},legacyInit))[0],409);
+ assert.equal((await call({type:'care',petId:'unicorn',careId:'brush',expectedRevision:21},legacyInit))[1].state.journey.bonds.unicorn.points,5);
+ assert.equal((await call({type:'care',petId:'unicorn',careId:'wash',expectedRevision:22},legacyInit))[0],400);
+ const pre=rows.get('103').state.coins;
+ assert.equal((await call({type:'adventure_start',petId:'unicorn',adventureId:'meadow',expectedRevision:22},legacyInit))[1].state.coins,pre);
+ assert.equal((await call({type:'adventure_claim',expectedRevision:23},legacyInit))[0],400);
+ rows.get('103').state.journey.trip.readyAt=Date.now()-1;
+ assert.equal((await call({type:'adventure_claim',expectedRevision:23},legacyInit))[1].state.coins,pre+25);
+ assert.equal((await call({type:'adventure_claim',expectedRevision:24},legacyInit))[0],400);
+ assert.equal((await call({type:'achievement_claim',achievementId:'first_trip',expectedRevision:24},legacyInit))[1].state.coins,pre+45);
+ assert.equal((await call({type:'journey_claim',questId:'adventure',expectedRevision:25},legacyInit))[1].state.coins,pre+70);
+ assert.equal((await call({type:'load',clientVersion:'0.4.0'},legacyInit))[0],200);
+ const fisherInit=init(104);assert.equal((await call({type:'fish_start',clientVersion:'0.8.0',expectedRevision:0},fisherInit))[0],409);let fishing=await call({type:'fish_start',clientVersion:'0.9.0',expectedRevision:0},fisherInit);assert.equal(fishing[0],200);assert.equal(fishing[1].state.world.fishing.casts,1);rows.get('104').state.world.fishing.round.biteAt=Date.now()-1;rows.get('104').state.world.fishing.round.expiresAt=rows.get('104').state.world.fishing.round.biteAt+FISH_WINDOW;fishing=await call({type:'fish_pull',clientVersion:'0.9.0',expectedRevision:1},fisherInit);assert.equal(fishing[0],200);assert.equal(fishing[1].state.world.fishing.catches,1);
  }finally{globalThis.fetch=nativeFetch;delete globalThis.Deno;}
 });
