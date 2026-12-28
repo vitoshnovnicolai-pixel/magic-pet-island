@@ -1,4 +1,4 @@
-export const VERSION='1.2.0';
+export const VERSION='1.3.0';
 export const PETS=[
  {id:'fox',name:'Луми',kind:'Лисёнок-листик',emoji:'🦊',cost:0,color:'#fce3bb',trait:'Любит тёплые солнечные лучи'},
  {id:'dragon',name:'Нуби',kind:'Облачный дракон',emoji:'🐲',cost:60,color:'#d4e9ff',trait:'Собирает облака в кармашки'},
@@ -56,7 +56,7 @@ export const HOUSE_COSTS=[75,150],REST_COOLDOWN=60000,PLAY_REWARD=15,PLAY_LIMIT=
 export const SYMBOLS=['🍃','⭐','🌸','💧'];
 export const MATCH_SYMBOLS=['🌈','🫐','🍀','⭐','🍓','🐚','🌙','💎'],MATCH_LIMIT=3,MATCH_REWARD=25,MATCH_TILES=16;
 export const FISH_TYPES=[{id:'minnow',label:'Серебряная рыбка',icon:'🐟',reward:12,xp:3},{id:'koi',label:'Золотой карп',icon:'🐠',reward:20,xp:5},{id:'starfish',label:'Морская звезда',icon:'⭐',reward:30,xp:8}],FISH_LIMIT=5,FISH_BITE_DELAY=4000,FISH_WINDOW=7000;
-export const RARE_DROP_CHANCE=.18;
+export const RARE_DROP_CHANCE=.18,RARE_FARM_FIND_CHANCE=.06;
 export const RARE_FINDS=[
  {id:'moon-pearl',name:'Лунная жемчужина',icon:'🌙',rarity:'Редкая'},
  {id:'cloud-feather',name:'Пёрышко облачного грифона',icon:'🪶',rarity:'Редкая'},
@@ -145,7 +145,7 @@ function validExtras(s){
  if(!e||!Array.isArray(e.items)||new Set(e.items).size!==e.items.length||!e.items.every(id=>ITEMS.some(x=>x.id===id)||CRAFTED_ITEMS.some(x=>x.id===id)))return false;
  if(e.egg!==null&&(!e.egg||!PETS.some(p=>p.id===e.egg.petId&&p.cost>0)||Object.hasOwn(s.pets,e.egg.petId)||!int(e.egg.readyAt)))return false;
  if(!e.equipped||typeof e.equipped!=='object'||Array.isArray(e.equipped)||!Object.entries(e.equipped).every(([pet,id])=>Object.hasOwn(s.pets,pet)&&e.items.includes(id)&&ITEMS.some(i=>i.id===id&&i.type==='wear')))return false;
- if(Object.hasOwn(e,'finds')&&(!Array.isArray(e.finds)||e.finds.length>1000||new Set(e.finds.map(x=>x?.instanceId)).size!==e.finds.length||!e.finds.every(x=>x&&typeof x==='object'&&RARE_FINDS.some(i=>i.id===x.itemId)&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x.instanceId)&&['adventure','fishing'].includes(x.source)&&int(x.obtainedAt))))return false;
+ if(Object.hasOwn(e,'finds')&&(!Array.isArray(e.finds)||e.finds.length>1000||new Set(e.finds.map(x=>x?.instanceId)).size!==e.finds.length||!e.finds.every(x=>x&&typeof x==='object'&&RARE_FINDS.some(i=>i.id===x.itemId)&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x.instanceId)&&['adventure','fishing','farm'].includes(x.source)&&int(x.obtainedAt))))return false;
  return e.decor===null||e.items.includes(e.decor)&&(ITEMS.some(i=>i.id===e.decor&&i.type==='decor')||CRAFTED_ITEMS.some(i=>i.id===e.decor));
 }
 export const FEED_COST=10,GATHER_REWARD=20,GATHER_COOLDOWN=30000;
@@ -190,10 +190,10 @@ export function remaining(s,now=Date.now()){return s.lastGather===0?0:Math.max(0
 export function cropRemaining(plot,now=Date.now()){return plot?Math.max(0,plot.readyAt-now):0;}
 function progress(t,id){const q=QUESTS.find(q=>q.id===id);t.daily.counts[id]=Math.min(q.target,t.daily.counts[id]+1);}
 function awardRareFind(s,source,now,options){
- const roll=options?.rareRoll,instanceId=options?.instanceId;
- if(!Number.isFinite(roll)||roll<0||roll>=RARE_DROP_CHANCE||typeof instanceId!=='string'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(instanceId))return null;
+ const roll=options?.rareRoll,instanceId=options?.instanceId,chance=options?.findChance??RARE_DROP_CHANCE;
+ if(!Number.isFinite(roll)||roll<0||roll>=chance||typeof instanceId!=='string'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(instanceId))return null;
  if(s.extras.finds.some(x=>x.instanceId===instanceId))return null;
- const item=RARE_FINDS[Math.min(RARE_FINDS.length-1,Math.floor(roll/(RARE_DROP_CHANCE/RARE_FINDS.length)))];
+ const item=RARE_FINDS[Math.min(RARE_FINDS.length-1,Math.floor(roll/(chance/RARE_FINDS.length)))];
  s.extras.finds.push({instanceId,itemId:item.id,source,obtainedAt:now});return item;
 }
 export function apply(s,a,now=Date.now(),options={}){
@@ -226,7 +226,7 @@ export function apply(s,a,now=Date.now(),options={}){
   if(!int(a.plot,0,t.farm.plots.length-1)||!t.farm.plots[a.plot])throw new Error('Грядка пуста');
   const p=t.farm.plots[a.plot],c=CROPS.find(c=>c.id===p.crop);
   if(cropRemaining(p,now)>0)throw new Error('Урожай ещё растёт');
-  t.coins+=c.reward;t.farm.food+=c.food;t.farm.plots[a.plot]=null;progress(t,'harvest');
+  t.coins+=c.reward;t.farm.food+=c.food;t.farm.plots[a.plot]=null;progress(t,'harvest');if(options?.findChance===RARE_FARM_FIND_CHANCE)awardRareFind(t,'farm',now,options);
  }else if(a.type==='claim'){
   const q=QUESTS.find(q=>q.id===a.questId);
   if(!q||t.daily.counts[q.id]<q.target||t.daily.claimed.includes(q.id))throw new Error('Награда пока недоступна');
