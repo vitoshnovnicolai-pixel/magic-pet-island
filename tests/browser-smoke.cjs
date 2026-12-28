@@ -11,7 +11,7 @@ const http=spawn('python',['-m','http.server','8766','--directory','docs'],{stdi
  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://telegram.org/**',r=>r.fulfill({contentType:'application/javascript',body:'window.Telegram={WebApp:{ready(){},expand(){}}};'}));
- await page.route('**/config.js?v=050',r=>r.fulfill({contentType:'application/javascript',body:'window.MAGIC_PET_CONFIG={apiUrl:""};'}));
+ await page.route('**/config.js?v=051',r=>r.fulfill({contentType:'application/javascript',body:'window.MAGIC_PET_CONFIG={apiUrl:""};'}));
  await page.goto('http://127.0.0.1:8766/');await page.waitForSelector('#feed');
  await page.locator('#hero-pet img').evaluate(img=>img.decode());await page.waitForSelector('.has-art');await page.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(i=>i.decode())));
  assert.equal(await page.locator('#coins').innerText(),'100');

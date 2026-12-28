@@ -1,4 +1,4 @@
-import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS} from './game.mjs?v=050';
+import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS} from './game.mjs?v=051';
 const $=id=>document.getElementById(id);
 const tg=window.Telegram?.WebApp;
 try{tg?.ready();tg?.expand()}catch{}
@@ -103,16 +103,22 @@ function renderJourney(){
  $('trip-shortcut').textContent=active?'Питомец в приключении':'Исследуй остров и найди сокровища';
  if(active){
   const a=ADVENTURES.find(a=>a.id===active.id),pet=PETS.find(p=>p.id===active.petId);
-  $('journey-status').innerHTML='<div class="travel-active"><div class="travel-avatar">'+art(pet)+'</div><div><strong>'+pet.name+' · '+a.name+'</strong><small id="trip-time">В дороге…</small><div class="bar trip-bar"><i id="trip-progress"></i></div></div></div><button class="primary" id="trip-claim" data-act="adventure_claim" '+disabled(busy||tripRemaining(state)>0)+'>Забрать +'+a.coins+' ✦ и '+a.xp+' XP</button>';
+  const progress=Math.max(0,Math.min(1,1-tripRemaining(state)/a.duration)),[walkX,walkY]=journeyPosition(progress);
+  $('journey-status').innerHTML='<div class="trip-scene route-'+a.id+'" aria-label="Питомец идёт по маршруту"><svg class="trip-path" viewBox="0 0 400 150" preserveAspectRatio="none" aria-hidden="true"><path d="M 28 99 C 66 40, 100 118, 144 77 S 223 42, 255 74 S 327 112, 370 47"/></svg><span class="trip-start">🏝️</span><span class="trip-destination">🎁</span><div class="trip-walker" id="trip-walker" style="left:'+walkX+'%;top:'+walkY+'%">'+art(pet)+'<span class="step-paws">🐾</span></div><div class="trip-scene-label">'+a.icon+' '+a.name+'</div></div><div class="trip-heading"><div><strong>'+pet.name+' в пути</strong><small id="trip-time">Шагает к сокровищу…</small></div><span class="trip-footprint" aria-hidden="true">🐾</span></div><div class="bar trip-bar"><i id="trip-progress" style="width:'+(progress*100)+'%"></i></div><button class="primary" id="trip-claim" data-act="adventure_claim" '+disabled(busy||tripRemaining(state)>0)+'>Забрать +'+a.coins+' ✦ и '+a.xp+' XP</button>';
  }else $('journey-status').innerHTML='<div class="travel-active"><div class="travel-avatar">'+art(p)+'</div><div><strong>'+p.name+' готов к приключениям</strong><small>Завершено: '+j.completed+' · Выбери маршрут ниже</small></div></div>';
  $('adventure-list').innerHTML=ADVENTURES.map(a=>{const unlocked=state.world.areas.includes(a.area),full=fullness(state.pets[p.id]);return '<article class="adventure-card"><div class="adventure-cover route-'+a.id+'"><span>'+a.icon+' '+a.name+'</span></div><div class="adventure-body"><div class="adventure-reward"><span>⏱ '+a.duration/1000+' сек.</span><span>✦ +'+a.coins+'</span><span>✨ +'+a.xp+' XP</span></div><small>Расход сытости: '+a.food+' · нужно от '+a.min+'%</small>'+(unlocked?'<button class="primary" id="adventure-'+a.id+'" data-act="adventure_start" data-adventure="'+a.id+'" data-pet="'+p.id+'" '+disabled(busy||!!active||full<a.min)+'>'+(active?'Питомец в пути':full<a.min?'Нужно покормить':'Отправиться')+'</button>':'<button class="secondary" data-tab="island">🔒 Открыть территорию</button>')+'</div></article>';}).join('');
+}
+function journeyPosition(progress){
+ const points=[[8,66],[21,47],[36,57],[51,42],[67,54],[82,38],[91,48]];
+ const scaled=Math.max(0,Math.min(.999999,progress))* (points.length-1),index=Math.floor(scaled),fraction=scaled-index;
+ return points[index].map((v,i)=>v+(points[index+1][i]-v)*fraction);
 }
 function tickJourney(){
  const p=state.selected,j=state.journey,points=bondOf(state,p),t=Math.ceil(careRemaining(state,p)/1000);
  const label=$('care-timer');if(label)label.textContent=points>=100?'Лучший друг':t?'Уход через '+t+' сек.':'Можно позаботиться';
  for(const c of CARE_ACTIONS){const b=$('care-'+c.id);if(b)b.disabled=busy||points>=100||t>0;}
  const full=fullness(state.pets[p]);for(const a of ADVENTURES){const b=$('adventure-'+a.id);if(b){b.disabled=busy||!!j.trip||full<a.min;b.textContent=j.trip?'Питомец в пути':full<a.min?'Нужно покормить':'Отправиться';}}
- if(j.trip){const a=ADVENTURES.find(x=>x.id===j.trip.id),left=tripRemaining(state),label=$('trip-time'),bar=$('trip-progress'),btn=$('trip-claim');if(label)label.textContent=left?'В пути · '+Math.ceil(left/1000)+' сек.':'✨ Возвращение!';if(bar)bar.style.width=Math.max(0,100*(1-left/a.duration))+'%';if(btn)btn.disabled=busy||left>0;if(!left)$('trip-shortcut').textContent='Приключение завершено!';}
+ if(j.trip){const a=ADVENTURES.find(x=>x.id===j.trip.id),left=tripRemaining(state),label=$('trip-time'),bar=$('trip-progress'),btn=$('trip-claim'),walker=$('trip-walker'),progress=Math.max(0,Math.min(1,1-left/a.duration));if(label)label.textContent=left?'Идёт по тропинке · '+Math.ceil(left/1000)+' сек.':'✨ Нашёл сокровище!';if(bar)bar.style.width=(progress*100)+'%';if(walker){const [x,y]=journeyPosition(progress);walker.style.left=x+'%';walker.style.top=y+'%';}if(btn)btn.disabled=busy||left>0;if(!left)$('trip-shortcut').textContent='Приключение завершено!';}
 }
 function tick(){
  if(!state)return;updateSky();const seconds=Math.ceil(remaining(state)/1000);

@@ -1,4 +1,4 @@
-export const VERSION='0.5.0';
+export const VERSION='0.4.0';
 export const PETS=[
  {id:'fox',name:'Луми',kind:'Лисёнок-листик',emoji:'🦊',cost:0,color:'#fce3bb',trait:'Любит тёплые солнечные лучи'},
  {id:'dragon',name:'Нуби',kind:'Облачный дракон',emoji:'🐲',cost:60,color:'#d4e9ff',trait:'Собирает облака в кармашки'},
@@ -54,45 +54,6 @@ function validWorld(s){
  const p=w.play;
  return !!p&&typeof p.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(p.day)&&int(p.wins,0,PLAY_LIMIT)&&(p.round===null||p.wins<PLAY_LIMIT&&p.round&&Array.isArray(p.round.sequence)&&p.round.sequence.length===3&&p.round.sequence.every(x=>int(x,0,SYMBOLS.length-1))&&int(p.round.step,0,2));
 }
-export const ADVENTURES=[
- {id:'meadow',name:'Цветочная тропа',area:'home',icon:'🌼',duration:45000,food:10,min:20,coins:25,xp:10},
- {id:'crystal',name:'Тайна кристаллов',area:'forest',icon:'💎',duration:90000,food:15,min:30,coins:45,xp:15},
- {id:'pearl',name:'Жемчужная бухта',area:'beach',icon:'🐚',duration:150000,food:20,min:40,coins:70,xp:20}
-];
-export const CARE_ACTIONS=[
- {id:'brush',label:'Расчесать',icon:'🪮'},
- {id:'wash',label:'Искупать',icon:'🫧'},
- {id:'hug',label:'Обнять',icon:'💝'}
-];
-export const CARE_COOLDOWN=60000,CARE_POINTS=5;
-export const JOURNEY_QUESTS=[
- {id:'care',label:'Позаботься о питомцах',target:2,reward:15,emoji:'💗'},
- {id:'adventure',label:'Заверши приключение',target:1,reward:25,emoji:'🧭'}
-];
-export const ACHIEVEMENTS=[
- {id:'first_trip',label:'Первое путешествие',icon:'🧭',target:1,reward:20,progress:s=>s.journey.completed},
- {id:'traveler',label:'Путешественник',icon:'🗺️',target:5,reward:50,progress:s=>s.journey.completed},
- {id:'friend',label:'Верный друг',icon:'💗',target:25,reward:30,progress:s=>Math.max(0,...Object.values(s.journey.bonds).map(b=>b.points))},
- {id:'collector',label:'Коллекционер',icon:'🐾',target:4,reward:40,progress:s=>Object.keys(s.pets).length},
- {id:'evolution',label:'Волшебный друг',icon:'✨',target:150,reward:40,progress:s=>Math.max(0,...Object.values(s.pets).map(p=>p.xp))},
- {id:'builder',label:'Уютный дом',icon:'🏡',target:2,reward:35,progress:s=>s.world.house},
- {id:'explorer',label:'Исследователь острова',icon:'🌍',target:3,reward:50,progress:s=>s.world.areas.length}
-];
-export const bondOf=(s,id)=>s.journey.bonds[id]?.points??0;
-export const careRemaining=(s,id,now=Date.now())=>s.journey.bonds[id]?Math.max(0,CARE_COOLDOWN-(now-s.journey.bonds[id].lastCare)):0;
-export const tripRemaining=(s,now=Date.now())=>s.journey.trip?Math.max(0,s.journey.trip.readyAt-now):0;
-const journeyDaily=now=>({day:dayKey(now),counts:{care:0,adventure:0},claimed:[]});
-const blankJourney=now=>({trip:null,completed:0,bonds:{},achievements:[],daily:journeyDaily(now)});
-function validJourney(s){
- if(!Object.hasOwn(s,'journey'))return true;
- const j=s.journey;
- if(!j||!int(j.completed)||!j.bonds||typeof j.bonds!=='object'||Array.isArray(j.bonds)||!Object.entries(j.bonds).every(([id,b])=>Object.hasOwn(s.pets,id)&&b&&int(b.points,0,100)&&int(b.lastCare)))return false;
- if(j.trip!==null&&(!j.trip||!ADVENTURES.some(a=>a.id===j.trip.id&&s.world?.areas.includes(a.area))||!Object.hasOwn(s.pets,j.trip.petId)||!int(j.trip.readyAt)))return false;
- if(!Array.isArray(j.achievements)||new Set(j.achievements).size!==j.achievements.length||!j.achievements.every(id=>ACHIEVEMENTS.some(a=>a.id===id)))return false;
- const d=j.daily;
- return !!d&&typeof d.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d.day)&&d.counts&&JOURNEY_QUESTS.every(q=>int(d.counts[q.id],0,q.target))&&Array.isArray(d.claimed)&&new Set(d.claimed).size===d.claimed.length&&d.claimed.every(id=>JOURNEY_QUESTS.some(q=>q.id===id&&d.counts[id]>=q.target));
-}
-function journeyProgress(s,id){const q=JOURNEY_QUESTS.find(q=>q.id===id);s.journey.daily.counts[id]=Math.min(q.target,s.journey.daily.counts[id]+1);}
 export const EGG_TIME=60000;
 export const petStage=p=>p.xp>=150?3:p.xp>=50?2:1;
 export const stageName=p=>['Малыш','Юный друг','Волшебный друг'][petStage(p)-1];
@@ -118,8 +79,8 @@ export function valid(s){
  if(!s||s.version!==1||!int(s.coins)||!int(s.revision)||!int(s.lastGather)||!s.pets||typeof s.pets!=='object'||Array.isArray(s.pets)||!Object.hasOwn(s.pets,'fox')||!Object.hasOwn(s.pets,s.selected)||!Object.entries(s.pets).every(([id,p])=>PETS.some(x=>x.id===id)&&p&&int(p.xp)&&int(p.fullness,0,100)&&int(p.lastFed)))return false;
  // Version 1 saves are intentionally supported; new fields are additive.
  const extension=['islandLevel','farm','daily'].filter(k=>Object.hasOwn(s,k));
- if(!validExtras(s)||!validWorld(s)||!validJourney(s))return false;
- if(extension.length===0)return !Object.hasOwn(s,'extras')&&!Object.hasOwn(s,'world')&&!Object.hasOwn(s,'journey');
+ if(!validExtras(s)||!validWorld(s))return false;
+ if(extension.length===0)return !Object.hasOwn(s,'extras')&&!Object.hasOwn(s,'world');
  if(extension.length!==3||!int(s.islandLevel,1,3)||!s.farm||!int(s.farm.food)||!Array.isArray(s.farm.plots)||s.farm.plots.length!==s.islandLevel+1)return false;
  if(!s.farm.plots.every(p=>p===null||p&&CROPS.some(c=>c.id===p.crop)&&int(p.readyAt)))return false;
  const d=s.daily;
@@ -131,8 +92,6 @@ export function normalize(s,now=Date.now()){
  if(!Object.hasOwn(t,'islandLevel')){t.islandLevel=1;t.farm={food:0,plots:[null,null]};t.daily=blankDaily(now);}
  if(!Object.hasOwn(t,'extras'))t.extras=blankExtras();
  if(!Object.hasOwn(t,'world'))t.world=blankWorld(now);
- if(!Object.hasOwn(t,'journey'))t.journey=blankJourney(now);
- if(t.journey.daily.day!==dayKey(now))t.journey.daily=journeyDaily(now);
  if(t.world.play.day!==dayKey(now))t.world.play=blankPlay(now);
  if(t.daily.day!==dayKey(now))t.daily=blankDaily(now);
  return t;
@@ -231,32 +190,6 @@ export function apply(s,a,now=Date.now()){
   if(!r||!int(a.choice,0,SYMBOLS.length-1)||r.sequence[r.step]!==a.choice)throw new Error('Попробуй другой символ');
   if(r.step===2){p.round=null;p.wins++;t.coins+=PLAY_REWARD;}
   else r.step++;
- }else if(a.type==='care'){
-  if(!pet||!Object.hasOwn(t.pets,pet.id)||!CARE_ACTIONS.some(c=>c.id===a.careId)||careRemaining(t,pet.id,now)>0)throw new Error('Забота пока недоступна');
-  const points=bondOf(t,pet.id);
-  if(points>=100)throw new Error('Дружба достигла максимума');
-  t.journey.bonds[pet.id]={points:Math.min(100,points+CARE_POINTS),lastCare:now};
-  t.pets[pet.id].xp+=3;journeyProgress(t,'care');
- }else if(a.type==='adventure_start'){
-  const trip=ADVENTURES.find(x=>x.id===a.adventureId);
-  if(!trip||!pet||!Object.hasOwn(t.pets,pet.id)||!t.world.areas.includes(trip.area)||t.journey.trip)throw new Error('Приключение недоступно');
-  const p=t.pets[pet.id],f=fullness(p,now);
-  if(f<trip.min)throw new Error('Сначала покорми питомца');
-  p.fullness=f-trip.food;p.lastFed=now;
-  t.journey.trip={id:trip.id,petId:pet.id,readyAt:now+trip.duration};
- }else if(a.type==='adventure_claim'){
-  const active=t.journey.trip;
-  if(!active||tripRemaining(t,now)>0)throw new Error('Питомец ещё в пути');
-  const trip=ADVENTURES.find(x=>x.id===active.id);
-  t.coins+=trip.coins;t.pets[active.petId].xp+=trip.xp;t.journey.completed++;t.journey.trip=null;journeyProgress(t,'adventure');
- }else if(a.type==='journey_claim'){
-  const q=JOURNEY_QUESTS.find(x=>x.id===a.questId),d=t.journey.daily;
-  if(!q||d.counts[q.id]<q.target||d.claimed.includes(q.id))throw new Error('Награда задания недоступна');
-  d.claimed.push(q.id);t.coins+=q.reward;
- }else if(a.type==='achievement_claim'){
-  const award=ACHIEVEMENTS.find(x=>x.id===a.achievementId);
-  if(!award||t.journey.achievements.includes(award.id)||award.progress(t)<award.target)throw new Error('Достижение ещё не выполнено');
-  t.journey.achievements.push(award.id);t.coins+=award.reward;
  }else if(a.type==='upgrade'){
   const cost=upgradeCost(t);
   if(cost===null)throw new Error('Остров полностью улучшен');

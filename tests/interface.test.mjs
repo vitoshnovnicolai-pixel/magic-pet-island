@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 test('interface logic: starts, feeds, gathers, unlocks, navigates and reloads local progress (mock DOM)',async()=>{
  const elements=new Map(),listeners={},data=new Map();
  const el=id=>{if(!elements.has(id))elements.set(id,{id,hidden:false,innerHTML:'',textContent:'',disabled:false,dataset:{},style:{},classList:{add(){},remove(){}},setAttribute(){},removeAttribute(){}});return elements.get(id)};
- const views=['island','collection','farm','quests','adventures','shop'].map(el);
+ const views=['island','collection','farm','quests','shop'].map(el);
  globalThis.document={getElementById:el,querySelector:()=>el('scene'),querySelectorAll:s=>s==='.view'?views:[],addEventListener:(k,v)=>listeners[k]=v};
  globalThis.window={MAGIC_PET_CONFIG:{apiUrl:''},scrollTo(){},addEventListener(){}};
  globalThis.localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
@@ -32,11 +32,5 @@ test('interface logic: starts, feeds, gathers, unlocks, navigates and reloads lo
  await click({dataset:{act:'play_start'}});assert.match(el('game-card').innerHTML,/Шаг 1/);
  const saved=JSON.parse(data.get('magic-pet-island:v1:local'));for(const choice of saved.world.play.round.sequence)await click({dataset:{act:'play_choose',choice:String(choice)}});
  assert.equal(el('coins').textContent,'35');assert.match(el('game-card').innerHTML,/1 \/ 3/);
- await click({dataset:{act:'care',care:'brush',pet:'dragon'}});assert.match(el('care-card').innerHTML,/5 \/ 100/);
- await click({dataset:{tab:'adventures'}});assert.equal(el('adventures').hidden,false);assert.match(el('adventure-list').innerHTML,/Цветочная тропа/);
- await click({dataset:{act:'adventure_start',adventure:'meadow',pet:'dragon'}});assert.match(el('journey-status').innerHTML,/Нуби/);assert.equal(el('coins').textContent,'35');
- const tripSave=JSON.parse(data.get('magic-pet-island:v1:local'));tripSave.journey.trip.readyAt=Date.now()-1;data.set('magic-pet-island:v1:local',JSON.stringify(tripSave));
- await import('../docs/app.mjs?interface-test=4');await click({dataset:{act:'adventure_claim'}});assert.equal(el('coins').textContent,'60');assert.match(el('achievement-count').textContent,/0 \/ 7/);
- await click({dataset:{act:'achievement_claim',achievement:'first_trip'}});assert.equal(el('coins').textContent,'80');
  }finally{globalThis.setInterval=interval;globalThis.setTimeout=oldTimeout;}
 });

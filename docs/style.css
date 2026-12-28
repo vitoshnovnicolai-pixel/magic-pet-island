@@ -104,3 +104,31 @@ nav button{min-width:0;font-size:10px}nav button span{font-size:20px}
 @keyframes travelBob{50%{transform:translateY(-3px)}}@keyframes medalShine{50%{filter:brightness(1.13);transform:scale(1.045)}}
 @media(max-width:350px){nav{padding-inline:3px}nav button{font-size:9px}nav button span{font-size:18px}.achievement{padding:8px;gap:6px}.award-icon{width:38px;height:38px}.care-title h2{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.travel-avatar,.award-icon.earned{animation:none!important}.trip-bar i{transition:none!important}}
+
+/* v0.5.1 — visible animated journey */
+.journey-status{overflow:hidden}
+.trip-scene{position:relative;height:172px;overflow:hidden;border-radius:17px;background-size:cover;background-position:center 55%;isolation:isolate;border:1px solid #ffffffa8}
+.trip-scene::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#193c3024,#193c3020 54%,#16362d83);z-index:0}
+.trip-path{position:absolute;inset:0;width:100%;height:100%;z-index:1;overflow:visible}
+.trip-path path{fill:none;stroke:#fff8d9;stroke-width:6;stroke-linecap:round;stroke-dasharray:1 12;animation:pathWalk 1.1s linear infinite;filter:drop-shadow(0 2px 2px #31513a99)}
+.trip-start,.trip-destination{position:absolute;z-index:2;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fffaf0ed;box-shadow:0 3px 8px #284d3955;font-size:19px}
+.trip-start{left:3%;bottom:16%}.trip-destination{right:3%;top:14%;animation:destinationGlow 1.7s ease-in-out infinite}
+.trip-walker{position:absolute;z-index:3;width:68px;height:78px;transform:translate(-50%,-68%);transition:left .85s cubic-bezier(.2,.7,.25,1),top .85s cubic-bezier(.2,.7,.25,1);filter:drop-shadow(0 4px 4px #24372d75)}
+.trip-walker .pet-art{width:100%;height:100%;object-fit:contain;animation:adventureStep .44s ease-in-out infinite;transform-origin:50% 80%}
+.step-paws{position:absolute;left:8px;bottom:-5px;color:#fff4d5;font-size:13px;letter-spacing:7px;white-space:nowrap;animation:pawTrail .75s ease-out infinite}
+.trip-scene-label{position:absolute;z-index:4;right:9px;bottom:8px;padding:5px 8px;border-radius:12px;background:#fffdf0e8;color:#315d45;font-size:11px;font-weight:800}
+.trip-heading{display:flex;align-items:center;justify-content:space-between;margin:11px 2px 6px}
+.trip-heading strong,.trip-heading small{display:block}.trip-heading strong{font-size:14px}.trip-heading small{color:#547469;font-size:11px;margin-top:3px}
+.trip-footprint{font-size:24px;animation:footBounce .65s ease-in-out infinite}
+.trip-bar{margin-bottom:11px;height:7px;background:#edf0dc}
+.trip-bar i{background:linear-gradient(90deg,#79bb77,#e3ba5a);transition:width .85s linear}
+.route-meadow.trip-scene{background-image:url('./assets/adventure-meadow.webp')}
+.route-crystal.trip-scene{background-image:url('./assets/adventure-crystal.webp')}
+.route-pearl.trip-scene{background-image:url('./assets/adventure-pearl.webp')}
+@keyframes adventureStep{0%,100%{transform:translateY(0) rotate(-3deg) scaleX(1)}25%{transform:translateY(-7px) rotate(4deg) scaleX(.97)}50%{transform:translateY(-1px) rotate(-2deg) scaleX(1.02)}75%{transform:translateY(-6px) rotate(3deg) scaleX(.98)}}
+@keyframes pawTrail{0%{opacity:0;transform:translate(-7px,2px) scale(.8)}35%{opacity:.9}100%{opacity:0;transform:translate(8px,8px) scale(1.1)}}
+@keyframes footBounce{50%{transform:translateY(-3px) rotate(-8deg)}}
+@keyframes destinationGlow{50%{transform:scale(1.12);box-shadow:0 0 15px #fff3ad}}
+@keyframes pathWalk{to{stroke-dashoffset:-26}}
+@media(max-width:350px){.trip-scene{height:148px}.trip-walker{width:56px;height:66px}}
+@media(prefers-reduced-motion:reduce){.trip-path path,.trip-walker .pet-art,.step-paws,.trip-footprint,.trip-destination{animation:none!important}.trip-walker,.trip-bar i{transition:none!important}}
