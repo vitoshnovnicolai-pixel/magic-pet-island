@@ -43,6 +43,9 @@ Object.assign(EN,{
  'Открывай пары. Найди все восемь, чтобы собрать поле и получить монеты.':'Find all eight pairs to complete the board and earn coins.',
  'Открой игру заново из Telegram':'Open the game again from Telegram','Игра доступна только в Telegram':'The game is available only in Telegram'
 });
+Object.assign(EN,{
+ 'Рынок находок':'Treasure market','Выставляй редкие предметы за Stars и смотри предложения игроков. Покупки и переводы Stars пока закрыты: серверная витрина не списывает оплату.':'List rare finds for Stars and browse other players’ offers. Purchases and Stars transfers are currently closed; this server listing board does not charge anyone.','Цена объявления, Stars':'Listing price, Stars','Мои находки':'My finds','Объявления игроков':'Player listings','Выставить':'List item','Снять':'Withdraw','Покупка скоро':'Purchases coming later','Моё объявление':'My listing','Объявление опубликовано. Покупки Stars пока закрыты.':'Listing published. Stars purchases are still closed.','Объявление снято, предмет возвращён в инвентарь.':'Listing withdrawn; the item is back in your inventory.','Укажи целую цену от 1 до 100000 Stars.':'Enter a whole price from 1 to 100000 Stars.','Редких находок пока нет. Найди предмет в походе или на рыбалке.':'No rare finds yet. Find one on a trip or while fishing.','Объявления доступны в облачной игре, открытой из Telegram.':'Listings are available in the cloud game opened from Telegram.','Пока нет объявлений.':'There are no listings yet.','Покупки и переводы Stars пока закрыты':'Stars purchases and transfers are currently closed','Предмет уже выставлен или объявление недоступно.':'The item is already listed or the listing is unavailable.','Обновите игру для рынка предметов.':'Update the game to use the item market.'
+});
 const ordered=Object.entries(EN).sort((a,b)=>b[0].length-a[0].length);
 export const SUPPORTED_LOCALES=['ru','en'];
 export function translateText(value,locale='ru'){
