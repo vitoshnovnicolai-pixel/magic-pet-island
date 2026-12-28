@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {fresh,apply,normalize,valid,PETS,skyAt,PLAY_LIMIT,PLAY_REWARD,restRemaining} from '../docs/game.mjs';
+import {fresh,apply,normalize,valid,PETS,skyAt,PLAY_LIMIT,PLAY_REWARD,restRemaining,MATCH_LIMIT,MATCH_REWARD,MATCH_SYMBOLS} from '../docs/game.mjs';
 const t=Date.parse('2026-12-28T12:00:00Z'),a=(s,type,extra={},now=t)=>apply(s,{type,...extra},now);
 test('v0.3 save upgrades without changing coins, farm, pets, inventory or revision',()=>{
- let s=a(fresh(t),'buy_item',{itemId:'bow'});s=a(s,'equip',{itemId:'bow',petId:'fox'});s=a(s,'plant',{plot:0,cropId:'apple'});delete s.world;
+ let s=a(fresh(t),'buy_item',{itemId:'bow'});s=a(s,'equip',{itemId:'bow',petId:'fox'});s=a(s,'plant',{plot:0,cropId:'apple'});delete s.world;delete s.journey;
  const old=structuredClone(s),n=normalize(s,t);for(const k in s)assert.deepEqual(n[k],old[k]);assert.deepEqual(s,old);assert.equal(n.world.house,0);assert.deepEqual(n.world.areas,['home']);
 });
 test('house levels charge exact price and rest has server cooldown, no extra XP',()=>{
@@ -33,6 +33,12 @@ test('time and weather use deterministic UTC phases; corrupt world rejected',()=
 });
 test('world controls and motion accessibility present in HTML/CSS',()=>{
  const h=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8'),c=readFileSync(new URL('../docs/style.css',import.meta.url),'utf8');
- for(const id of ['scene','hero-mover','weather-layer','weather-label','house-card','area-list','game-card','music'])assert.equal((h.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
+ for(const id of ['scene','hero-mover','weather-layer','weather-label','house-card','area-list','game-card','match-card','music'])assert.equal((h.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
  assert.match(c,/@keyframes petWander/);assert.match(c,/@keyframes rainfall/);assert.match(c,/prefers-reduced-motion:reduce/);
+});
+
+test('matching cube board saves moves, clears misses, pays exact reward once and resets daily',()=>{
+ let s=fresh(t);assert.throws(()=>a(s,'match_flip',{tile:0}));s=a(s,'match_start');const round=s.world.match.round;assert.equal(round.board.length,16);assert.equal(new Set(round.board).size,8);for(let id=0;id<MATCH_SYMBOLS.length;id++)assert.equal(round.board.filter(x=>x===id).length,2);assert.throws(()=>a(s,'match_start'));assert.throws(()=>a(s,'match_flip',{tile:16}));
+ const first=0,other=round.board.findIndex((v,i)=>i!==first&&v!==round.board[first]);s=a(s,'match_flip',{tile:first});s=a(s,'match_flip',{tile:other});assert.deepEqual(s.world.match.round.open,[first,other]);assert.equal(s.world.match.round.moves,1);assert.throws(()=>a(s,'match_flip',{tile:2}));s=a(s,'match_clear');assert.deepEqual(s.world.match.round.open,[]);
+ for(let round=0;round<MATCH_LIMIT;round++){if(round>0)s=a(s,'match_start');for(let id=0;id<MATCH_SYMBOLS.length;id++){const pair=[];s.world.match.round.board.forEach((v,i)=>{if(v===id&&!s.world.match.round.matched.includes(i))pair.push(i)});if(pair.length===2){s=a(s,'match_flip',{tile:pair[0]});s=a(s,'match_flip',{tile:pair[1]});}}assert.equal(s.world.match.round,null);assert.equal(s.world.match.wins,round+1);}assert.equal(s.coins,100+MATCH_LIMIT*MATCH_REWARD);assert.throws(()=>a(s,'match_start'));const next=normalize(s,t+86400000);assert.equal(next.world.match.wins,0);assert.equal(next.coins,s.coins);assert.equal(MATCH_LIMIT,3);
 });

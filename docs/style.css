@@ -145,3 +145,18 @@ nav button{min-width:0;font-size:10px}nav button span{font-size:20px}
 .recipe-card .secondary{font-size:10px;padding:7px 8px;flex-shrink:0}.trip-loot{display:block;background:#f8f2d9;border-radius:8px;padding:5px 7px;width:max-content}
 @media(max-width:350px){.recipe-card{gap:6px;padding:6px}.recipe-icon{width:33px;height:33px}.recipe-card strong{font-size:11px}.recipe-card small{font-size:9px}.recipe-card .secondary{font-size:9px;padding:6px}}
 @media(prefers-reduced-motion:reduce){.workshop-banner>span{animation:none!important}}
+
+/* v0.7.0 — lively feed garden and matching cubes */
+.crop-bed{height:94px;position:relative;display:grid;place-items:center;overflow:hidden;border-radius:20px;background:linear-gradient(#c9e8f4 0 52%,#cfdaa0 52%);margin-bottom:8px;isolation:isolate}
+.crop-soil{position:absolute;left:8%;right:8%;bottom:8px;height:22px;border-radius:50%;background:radial-gradient(ellipse,#785638 0 55%,#a97b4c 58% 72%,transparent 75%)}
+.crop-sprite{position:relative;z-index:1;font-size:42px;transform:translateY(calc(15px - var(--growth,0%)*.15));animation:cropSway 2s ease-in-out infinite;filter:drop-shadow(0 3px 2px #4d654355)}
+.crop-bed[data-stage="1"] .crop-sprite{font-size:27px}.crop-bed[data-stage="2"] .crop-sprite{font-size:36px}.crop-bed[data-stage="3"] .crop-sprite{font-size:46px}
+.crop-sparkle{position:absolute;z-index:2;right:17%;top:12%;color:#fff3a7;opacity:0;animation:cropSparkle 2s ease-in-out infinite}
+.crop-bed[data-stage="3"] .crop-sparkle{opacity:1}.crop-progress{height:6px;margin:1px 0}.crop-progress i{background:linear-gradient(90deg,#82bd69,#f2ca59);transition:width .5s ease}
+@keyframes cropSway{0%,100%{transform:translateY(calc(15px - var(--growth,0%)*.15)) rotate(-4deg)}50%{transform:translateY(calc(12px - var(--growth,0%)*.15)) rotate(4deg)}}
+@keyframes cropSparkle{0%,100%{transform:scale(.6) rotate(0);opacity:.2}50%{transform:scale(1.2) rotate(30deg);opacity:1}}
+.seed-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.seed-buttons button{font-size:10px;padding:7px 4px}
+.match-card{overflow:hidden}.match-score{margin:8px 0;color:#587764;font-size:12px;font-weight:800;text-align:center}.cube-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:330px;margin:12px auto}.cube{aspect-ratio:1;border:0;border-radius:17px;background:linear-gradient(145deg,#b7dff0,#7bb7cf);box-shadow:0 4px 0 #5c93ac,0 6px 12px #49758b33;color:#fff;font-size:clamp(22px,8vw,36px);font-weight:900;text-shadow:0 2px 3px #41687966;transition:transform .16s,background .16s,box-shadow .16s;animation:cubeAppear .3s both}.cube:nth-child(3n){animation-delay:.03s}.cube:nth-child(3n + 1){animation-delay:.07s}.cube:active:not(:disabled){transform:translateY(3px) scale(.96);box-shadow:0 1px 0 #5c93ac}.cube.revealed{background:linear-gradient(145deg,#fff1ad,#f7c86d);box-shadow:0 4px 0 #d9a24b,0 5px 12px #b47c3f33;color:#80592f}.cube.matched{background:linear-gradient(145deg,#c9efbc,#8bd28c);box-shadow:0 4px 0 #67a96d;animation:matchPop .42s ease both}.cube:disabled{opacity:1}.match-done{padding:14px;text-align:center;border-radius:14px;background:#edf8dc;color:#517b53;font-weight:800;animation:matchPop .5s ease both}
+@keyframes cubeAppear{from{opacity:0;transform:translateY(10px) scale(.85)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes matchPop{50%{transform:scale(1.12) rotate(5deg)}}
+@media(max-width:350px){.cube-board{gap:6px}.cube{border-radius:13px}.crop-bed{height:82px}}
+@media(prefers-reduced-motion:reduce){.crop-sprite,.crop-sparkle,.cube,.cube.matched,.match-done{animation:none!important;transition:none!important}}

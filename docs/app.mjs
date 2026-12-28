@@ -1,10 +1,10 @@
-import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS} from './game.mjs?v=060';
+import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS,MATCH_SYMBOLS,MATCH_LIMIT,MATCH_REWARD} from './game.mjs?v=070';
 const $=id=>document.getElementById(id);
 const tg=window.Telegram?.WebApp;
 try{tg?.ready();tg?.expand()}catch{}
 const apiUrl=window.MAGIC_PET_CONFIG?.apiUrl?.trim()||'';
 const cloud=Boolean(apiUrl), storageKey='magic-pet-island:v1:local',soundKey='magic-pet-island:sound';
-let state=null,busy=false,tab='island',toastTimer,bubbleTimer,animationTimer,soundOn=false,ctx;
+let state=null,busy=false,tab='island',toastTimer,bubbleTimer,animationTimer,mismatchTimer=0,soundOn=false,ctx;
 try{soundOn=localStorage.getItem(soundKey)==='on'}catch{}
 let musicAudio=null,musicOn=false;
 function musicUI(){const b=$('music');b.setAttribute('aria-pressed',String(musicOn));b.setAttribute('aria-label',musicOn?'Выключить музыку':'Включить музыку');b.textContent=musicOn?'♫':'♪';}
@@ -20,7 +20,7 @@ function soundUI(){const b=$('sound');b.textContent=soundOn?'🔊':'🔇';b.setA
 function audioReady(){if(!soundOn)return;try{const A=window.AudioContext||window.webkitAudioContext;if(A){ctx??=new A();if(ctx.state==='suspended')ctx.resume().catch(()=>{});}}catch{}}
 function fx(type){
  if(!soundOn||!ctx||ctx.state!=='running')return;
- try{const t=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';const tones={feed:[320,185],feed_crop:[320,185],play_choose:[640,1100],build_house:[260,520],rest:[340,285],open_area:[440,880],visit_area:[440,740],hatch:[550,1200],care:[450,720],adventure_start:[300,650],adventure_claim:[650,1200],achievement_claim:[520,1100],craft:[650,1200]};const [a,b]=tones[type]||[520,900];osc.frequency.setValueAtTime(a,t);osc.frequency.exponentialRampToValueAtTime(b,t+.12);gain.gain.setValueAtTime(.055,t);gain.gain.exponentialRampToValueAtTime(.001,t+.18);osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.19);}catch{}
+ try{const t=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';const tones={match_flip:[480,900],match_clear:[300,220],plant:[280,440],harvest:[480,1000],feed:[320,185],feed_crop:[320,185],play_choose:[640,1100],build_house:[260,520],rest:[340,285],open_area:[440,880],visit_area:[440,740],hatch:[550,1200],care:[450,720],adventure_start:[300,650],adventure_claim:[650,1200],achievement_claim:[520,1100],craft:[650,1200]};const [a,b]=tones[type]||[520,900];osc.frequency.setValueAtTime(a,t);osc.frequency.exponentialRampToValueAtTime(b,t+.12);gain.gain.setValueAtTime(.055,t);gain.gain.exponentialRampToValueAtTime(.001,t+.18);osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.19);}catch{}
 }
 function showToast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3000);}
 function bubble(message){$('bubble').textContent=message;$('bubble').hidden=false;clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>$('bubble').hidden=true,1800);}
@@ -60,10 +60,10 @@ function render(){
 function renderFarm(){
  $('food-count').textContent=state.farm.food;
  $('plots').innerHTML=state.farm.plots.map((p,i)=>{
- if(p){const c=CROPS.find(c=>c.id===p.crop);return '<article class="plot planted"><div class="plot-art">'+c.emoji+'</div><strong>'+c.name+'</strong><small id="plot-time-'+i+'"></small><button class="primary" id="harvest-'+i+'" data-act="harvest" data-plot="'+i+'" '+disabled(busy||cropRemaining(p)>0)+'>Собрать · +'+c.reward+' ✦</button></article>';}
- return '<article class="plot"><div class="plot-art">🌱</div><strong>Грядка '+(i+1)+'</strong><small>Выбери семена</small><div class="seed-buttons">'+CROPS.map(c=>'<button class="secondary" data-act="plant" data-plot="'+i+'" data-crop="'+c.id+'" '+disabled(busy||state.coins<c.cost)+'>'+c.emoji+' '+c.cost+' ✦</button>').join('')+'</div></article>';
+ if(p){const c=CROPS.find(c=>c.id===p.crop),progress=Math.max(0,Math.min(1,1-cropRemaining(p)/c.duration)),stage=progress<.34?1:progress<.68?2:3;return `<article class="plot planted"><div class="crop-bed" id="plot-art-${i}" data-stage="${stage}" style="--growth:${Math.round(progress*100)}%"><span class="crop-soil"></span><span class="crop-sprite">${c.emoji}</span><span class="crop-sparkle">✦</span></div><strong>${c.name}</strong><div class="bar crop-progress"><i style="width:${Math.round(progress*100)}%"></i></div><small id="plot-time-${i}"></small><button class="primary" id="harvest-${i}" data-act="harvest" data-plot="${i}" ${disabled(busy||cropRemaining(p)>0)}>${c.reward?'Собрать · +'+c.reward+' ✦':'Собрать · 🧺 +'+c.food+' корм'}</button></article>`;}
+ return `<article class="plot"><div class="crop-bed seed-bed" data-stage="0"><span class="crop-soil"></span><span class="crop-sprite">🌱</span></div><strong>Грядка ${i+1}</strong><small>Выбери семена</small><div class="seed-buttons">${CROPS.map(c=>`<button class="secondary" data-act="plant" data-plot="${i}" data-crop="${c.id}" ${disabled(busy||state.coins<c.cost)}>${c.emoji} ${c.cost} ✦</button>`).join('')}</div></article>`;
  }).join('');
- $('seed-guide').innerHTML=CROPS.map(c=>'<div class="seed-line"><span>'+c.emoji+' '+c.name+'</span><small>'+c.duration/1000+' сек. · +'+c.reward+' ✦ · 🧺 '+c.food+'</small></div>').join('');
+ $('seed-guide').innerHTML=CROPS.map(c=>`<div class="seed-line"><span>${c.emoji} ${c.name}</span><small>${c.duration/1000} сек. · ${c.reward?'+'+c.reward+' ✦':'без монет'} · 🧺 ${c.food} корм</small></div>`).join('');
 }
 function renderQuests(){
  const renderQ=(q,d,type)=>{const n=d.counts[q.id],claimed=d.claimed.includes(q.id);return '<article class="shop-card quest"><div class="quest-top"><span class="quest-icon">'+q.emoji+'</span><div><strong>'+q.label+'</strong><small>'+n+' / '+q.target+'</small></div><span class="tag">+'+q.reward+' ✦</span></div><div class="bar"><i style="width:'+(100*n/q.target)+'%"></i></div><button class="primary" data-act="'+type+'" data-quest="'+q.id+'" '+disabled(busy||claimed||n<q.target)+'>'+(claimed?'✓ Получено':n>=q.target?'Забрать награду':'В процессе')+'</button></article>';};
@@ -89,6 +89,12 @@ function renderWorld(){
  $('area-list').innerHTML=AREAS.map(a=>'<article class="area-card area-'+a.id+'"><div class="area-cover"></div><strong>'+a.icon+' '+a.name+'</strong><button class="secondary" data-act="'+(w.areas.includes(a.id)?'visit_area':'open_area')+'" data-area="'+a.id+'" '+disabled(busy||a.id===w.area||(!w.areas.includes(a.id)&&state.coins<a.cost))+'>'+(a.id===w.area?'Ты здесь':w.areas.includes(a.id)?'Посетить':'Открыть · ✦ '+a.cost)+'</button></article>').join('');
  const g=w.play,r=g.round;
  $('game-card').innerHTML='<div class="upgrade-row"><span class="upgrade-art">🧩</span><div><h2>Найди символ</h2><small>Награды: '+g.wins+' / '+PLAY_LIMIT+' сегодня · +'+PLAY_REWARD+' ✦ за раунд</small></div></div><p>Помоги питомцу найти такой же символ. Три верных ответа — награда. Без штрафов и таймера.</p>'+(r?'<div class="game-target"><span>'+SYMBOLS[r.sequence[r.step]]+'</span><small>Шаг '+(r.step+1)+' / 3</small></div><div class="symbol-grid">'+SYMBOLS.map((sym,i)=>'<button class="secondary" data-act="play_choose" data-choice="'+i+'" '+disabled(busy)+'>'+sym+'</button>').join('')+'</div>':g.wins>=PLAY_LIMIT?'<p>Все награды на сегодня получены.</p>':'<button class="primary" data-act="play_start" '+disabled(busy)+'>Играть</button>');
+ renderMatch();
+}
+function renderMatch(){
+ const m=state.world.match,r=m.round;
+ $('match-card').innerHTML=`<div class="upgrade-row"><span class="upgrade-art">🎲</span><div><h2>Сложи одинаковые кубики</h2><small>${m.wins} / ${MATCH_LIMIT} наград сегодня · +${MATCH_REWARD} ✦ за поле</small></div></div><p>Открывай пары. Найди все восемь, чтобы собрать поле и получить монеты.</p>${r?`<div class="match-score">Ходы: ${r.moves} · пары: ${r.matched.length/2} / 8</div><div class="cube-board">${r.board.map((id,i)=>{const shown=r.matched.includes(i)||r.open.includes(i),matched=r.matched.includes(i);return `<button class="cube ${shown?'revealed':''} ${matched?'matched':''}" data-act="match_flip" data-tile="${i}" aria-label="${shown?MATCH_SYMBOLS[id]:'Закрытый кубик'}" ${disabled(busy||matched||r.open.includes(i)||r.open.length>=2)}>${shown?MATCH_SYMBOLS[id]:'✦'}</button>`}).join('')}</div>`:m.wins>=MATCH_LIMIT?'<div class="match-done">🏆 Все награды на сегодня собраны!</div>':'<button class="primary" data-act="match_start" '+disabled(busy)+'>Начать игру</button>'}`;
+ if(r?.open.length===2&&r.board[r.open[0]]!==r.board[r.open[1]]&&mismatchTimer===0){mismatchTimer=setTimeout(()=>{mismatchTimer=0;const now=state?.world.match.round;if(now?.open.length===2&&now.board[now.open[0]]!==now.board[now.open[1]])action('match_clear');},850);}
 }
 function updateSky(){
  const sky=skyAt(),el=$('scene');el.setAttribute('data-period',sky.period);el.setAttribute('data-weather',sky.weather);
@@ -125,7 +131,7 @@ function tick(){
  if(!state)return;updateSky();const seconds=Math.ceil(remaining(state)/1000);
  $('gather').disabled=busy||seconds>0;$('gather').innerHTML=seconds>0?'✿ Сад: '+seconds+' сек.':'<span>✿</span> Собрать монеты <b>+'+gatherReward(state)+'</b>';
  const f=fullness(state.pets[state.selected]);if($('fullness')){$('fullness').textContent=f+'%';$('fullbar').style.width=f+'%';$('feed').disabled=busy||f===100||state.coins<FEED_COST;$('feed').innerHTML='🍎 '+(f===100?'Питомец сыт':'Покормить')+' <span class="price">✦ '+FEED_COST+'</span>';$('feed-crop').disabled=busy||f===100||state.farm.food<1;}
- state.farm.plots.forEach((p,i)=>{if(!p)return;const t=Math.ceil(cropRemaining(p)/1000),label=$('plot-time-'+i),btn=$('harvest-'+i);if(label)label.textContent=t?'Растёт · '+t+' сек.':'✨ Урожай готов';if(btn)btn.disabled=busy||t>0;});
+ state.farm.plots.forEach((p,i)=>{if(!p)return;const t=Math.ceil(cropRemaining(p)/1000),label=$('plot-time-'+i),btn=$('harvest-'+i);if(label)label.textContent=t?'Растёт · '+t+' сек.':'✨ Урожай готов';if(btn)btn.disabled=busy||t>0;const art=$('plot-art-'+i),crop=CROPS.find(c=>c.id===p.crop),ratio=Math.max(0,Math.min(1,1-cropRemaining(p)/crop.duration));if(art){art.dataset.stage=ratio<.34?'1':ratio<.68?'2':'3';art.style?.setProperty?.('--growth',Math.round(ratio*100)+'%');const bar=art.parentElement?.querySelector('.crop-progress i');if(bar)bar.style.width=Math.round(ratio*100)+'%';}});
  if(state.extras.egg){const t=Math.ceil(eggRemaining(state.extras.egg)/1000),label=$('egg-time'),btn=$('hatch');if(label)label.textContent=t?'ещё '+t+' сек.':'готово!';if(btn)btn.disabled=busy||t>0;}
  const rest=$('rest');if(rest){const t=Math.ceil(restRemaining(state)/1000);rest.disabled=busy||fullness(state.pets[state.selected])===100||t>0;rest.textContent=t?'Отдых через '+t+' сек.':'Отдохнуть';}
  tickJourney();if(!busy&&(state.world.play.day!==dayKey()||state.daily.day!==dayKey()||state.journey.daily.day!==dayKey())){state=normalize(state);renderWorld();renderQuests();renderJourney();}
@@ -139,8 +145,8 @@ async function action(type,petId,extra={}){
  if(cloud){state=await request({...a,expectedRevision:state.revision});}else{const next=apply(localRead(),a);localWrite(next);state=next;}
  if(type==='feed'||type==='feed_crop'){bubble('Ням! Спасибо! ♥');animate(petStage(state.pets[petId])>petStage(previous.pets[petId])?'evolve':'happy');showToast(level(state.pets[petId])>level(previous.pets[petId])?'Новый уровень! ✨':type==='feed'?'+10 опыта · −10 монет':'+10 опыта · −1 корм');}
  if(type==='gather')showToast('+'+gatherReward(state)+' монет в копилку!');
- if(type==='plant')showToast('Семена посажены!');
- if(type==='harvest')showToast('Урожай собран! Монеты и корм получены.');
+ if(type==='plant')showToast('Семена посажены — грядка оживает! 🌱');
+ if(type==='harvest'){const crop=CROPS.find(c=>c.id===previous.farm.plots[extra.plot]?.crop);showToast(crop?.reward?'Урожай собран! +'+crop.reward+' монет и +'+crop.food+' корма.':'Кормовая трава собрана! +'+crop.food+' корма 🌾');}
  if(type==='care'){bubble('Мы лучшие друзья! ♥');animate(petStage(state.pets[petId])>petStage(previous.pets[petId])?'evolve':extra.careId==='wash'?'twirl':'wiggle');showToast('+5 дружбы · +3 XP');}
  if(type==='adventure_start')showToast('Счастливого пути! 🧭');
  if(type==='adventure_claim'){const tr=ADVENTURES.find(a=>a.id===previous.journey.trip?.id),mat=MATERIALS.find(m=>m.id===tr.material);showToast('Сокровища найдены! +'+tr.coins+' монет · +'+tr.xp+' XP · '+mat.icon+' '+mat.name);}
@@ -151,6 +157,7 @@ async function action(type,petId,extra={}){
  if(type==='build_house')showToast('Домик готов! 🏡');
  if(type==='rest'){showToast('Питомец отдохнул!');animate('wiggle');}
  if(type==='open_area'||type==='visit_area'){showToast('Привет, новые места!');switchTab('island');}
+ if(type==='match_flip'){const prev=previous.world.match,now=state.world.match;if(now.wins>prev.wins){showToast('Все пары собраны! +'+MATCH_REWARD+' монет 🧩');animate('evolve');}else showToast('Кубик открыт!');}
  if(type==='play_choose'){if(!state.world.play.round){showToast('Раунд завершён! +'+PLAY_REWARD+' монет');animate('evolve');}else showToast('Верно!');}
  if(type==='start_egg')showToast('Яйцо в гнезде! Вылупится через минуту.');
  if(type==='hatch'){showToast('Новый друг вылупился! ✨');switchTab('island');animate('evolve');}
@@ -161,7 +168,7 @@ async function action(type,petId,extra={}){
  }catch(e){showToast(e.message||'Не удалось выполнить действие');if(cloud){try{state=await request({type:'load'})}catch{}}}
  finally{busy=false;render();}
 }
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.closest('.scene'))movePet(e);return;}if(b.disabled)return;if(b.id==='music')toggleMusic();else if(b.id==='sound'){soundOn=!soundOn;try{localStorage.setItem(soundKey,soundOn?'on':'off')}catch{}soundUI();audioReady();fx('tap');}else if(b.id==='hero-pet')interact('happy');else if(b.id==='pet-play')interact('twirl');else if(b.id==='pet-pet')interact('wiggle');else if(b.dataset.tab)switchTab(b.dataset.tab);else if(b.dataset.act)action(b.dataset.act,b.dataset.pet,{...(b.dataset.plot!==undefined?{plot:Number(b.dataset.plot)}:{}),cropId:b.dataset.crop,questId:b.dataset.quest,itemId:b.dataset.item,areaId:b.dataset.area,careId:b.dataset.care,adventureId:b.dataset.adventure,achievementId:b.dataset.achievement,recipeId:b.dataset.recipe,...(b.dataset.choice!==undefined?{choice:Number(b.dataset.choice)}:{})});else if(b.id==='gather')action('gather');else if(b.id==='retry')start();});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.closest('.scene'))movePet(e);return;}if(b.disabled)return;if(b.id==='music')toggleMusic();else if(b.id==='sound'){soundOn=!soundOn;try{localStorage.setItem(soundKey,soundOn?'on':'off')}catch{}soundUI();audioReady();fx('tap');}else if(b.id==='hero-pet')interact('happy');else if(b.id==='pet-play')interact('twirl');else if(b.id==='pet-pet')interact('wiggle');else if(b.dataset.tab)switchTab(b.dataset.tab);else if(b.dataset.act)action(b.dataset.act,b.dataset.pet,{...(b.dataset.plot!==undefined?{plot:Number(b.dataset.plot)}:{}),cropId:b.dataset.crop,tile:b.dataset.tile===undefined?undefined:Number(b.dataset.tile),questId:b.dataset.quest,itemId:b.dataset.item,areaId:b.dataset.area,careId:b.dataset.care,adventureId:b.dataset.adventure,achievementId:b.dataset.achievement,recipeId:b.dataset.recipe,...(b.dataset.choice!==undefined?{choice:Number(b.dataset.choice)}:{})});else if(b.id==='gather')action('gather');else if(b.id==='retry')start();});
 window.addEventListener('storage',e=>{if(!cloud&&e.key===storageKey&&!busy){try{state=localRead();render()}catch{showToast('Ошибка сохранения')}}});
 const bg=new Image();bg.onload=()=>document.querySelector('.scene').classList.add('has-art');bg.src='./assets/island.webp';
 async function start(){

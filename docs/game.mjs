@@ -1,4 +1,4 @@
-export const VERSION='0.6.0';
+export const VERSION='0.7.0';
 export const PETS=[
  {id:'fox',name:'Луми',kind:'Лисёнок-листик',emoji:'🦊',cost:0,color:'#fce3bb',trait:'Любит тёплые солнечные лучи'},
  {id:'dragon',name:'Нуби',kind:'Облачный дракон',emoji:'🐲',cost:60,color:'#d4e9ff',trait:'Собирает облака в кармашки'},
@@ -16,7 +16,8 @@ export const PETS=[
 export const CROPS=[
  {id:'apple',name:'Яблоко',emoji:'🍎',cost:5,reward:12,duration:45000,food:1},
  {id:'berry',name:'Ягоды',emoji:'🍓',cost:10,reward:24,duration:90000,food:2},
- {id:'pumpkin',name:'Тыква',emoji:'🎃',cost:20,reward:50,duration:180000,food:3}
+ {id:'pumpkin',name:'Тыква',emoji:'🎃',cost:20,reward:50,duration:180000,food:3},
+ {id:'hay',name:'Сочная трава',emoji:'🌾',cost:8,reward:0,duration:60000,food:3}
 ];
 export const QUESTS=[
  {id:'feed',label:'Покорми питомцев',target:2,reward:20,emoji:'🍎'},
@@ -53,6 +54,7 @@ export const AREAS=[
 ];
 export const HOUSE_COSTS=[75,150],REST_COOLDOWN=60000,PLAY_REWARD=15,PLAY_LIMIT=3;
 export const SYMBOLS=['🍃','⭐','🌸','💧'];
+export const MATCH_SYMBOLS=['🌈','🫐','🍀','⭐','🍓','🐚','🌙','💎'],MATCH_LIMIT=3,MATCH_REWARD=25,MATCH_TILES=16;
 export const houseCost=s=>HOUSE_COSTS[s.world.house]??null;
 export const restRemaining=(s,now=Date.now())=>s.world.lastRest?Math.max(0,REST_COOLDOWN-(now-s.world.lastRest)):0;
 export function skyAt(now=Date.now()){
@@ -61,13 +63,22 @@ export function skyAt(now=Date.now()){
  return {period,weather};
 }
 const blankPlay=now=>({day:dayKey(now),wins:0,round:null});
-const blankWorld=now=>({house:0,lastRest:0,areas:['home'],area:'home',play:blankPlay(now)});
+const blankMatch=now=>({day:dayKey(now),wins:0,round:null});
+const blankWorld=now=>({house:0,lastRest:0,areas:['home'],area:'home',play:blankPlay(now),match:blankMatch(now)});
+function makeMatchBoard(seed){const board=Array.from({length:MATCH_SYMBOLS.length},(_,id)=>[id,id]).flat();let x=(seed>>>0)||1;for(let i=board.length-1;i>0;i--){x^=x<<13;x^=x>>>17;x^=x<<5;const j=(x>>>0)%(i+1);[board[i],board[j]]=[board[j],board[i]];}return board;}
 function validWorld(s){
  if(!Object.hasOwn(s,'world'))return true;
  const w=s.world;
  if(!w||!int(w.house,0,2)||!int(w.lastRest)||!Array.isArray(w.areas)||!w.areas.includes('home')||new Set(w.areas).size!==w.areas.length||!w.areas.every(id=>AREAS.some(a=>a.id===id))||!w.areas.includes(w.area))return false;
  const p=w.play;
- return !!p&&typeof p.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(p.day)&&int(p.wins,0,PLAY_LIMIT)&&(p.round===null||p.wins<PLAY_LIMIT&&p.round&&Array.isArray(p.round.sequence)&&p.round.sequence.length===3&&p.round.sequence.every(x=>int(x,0,SYMBOLS.length-1))&&int(p.round.step,0,2));
+ if(!p||typeof p.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(p.day)||!int(p.wins,0,PLAY_LIMIT)||(p.round!==null&&!(p.wins<PLAY_LIMIT&&p.round&&Array.isArray(p.round.sequence)&&p.round.sequence.length===3&&p.round.sequence.every(x=>int(x,0,SYMBOLS.length-1))&&int(p.round.step,0,2))))return false;
+ if(!Object.hasOwn(w,'match'))return true;
+ const m=w.match;
+ if(!m||typeof m.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(m.day)||!int(m.wins,0,MATCH_LIMIT))return false;
+ const r=m.round;if(r===null)return true;
+ if(!r||!Array.isArray(r.board)||r.board.length!==MATCH_TILES||!r.board.every(x=>int(x,0,MATCH_SYMBOLS.length-1))||MATCH_SYMBOLS.some((_,id)=>r.board.filter(x=>x===id).length!==2)||!Array.isArray(r.matched)||new Set(r.matched).size!==r.matched.length||!r.matched.every(x=>int(x,0,MATCH_TILES-1))||!Array.isArray(r.open)||r.open.length>2||new Set(r.open).size!==r.open.length||!r.open.every(x=>int(x,0,MATCH_TILES-1)&&!r.matched.includes(x))||!int(r.moves,0,10000)||r.matched.some(x=>!r.matched.some(y=>y!==x&&r.board[y]===r.board[x])))return false;
+ if(r.open.length===2&&r.board[r.open[0]]===r.board[r.open[1]])return false;
+ return m.wins<MATCH_LIMIT;
 }
 export const ADVENTURES=[
  {id:'meadow',name:'Цветочная тропа',area:'home',icon:'🌼',duration:45000,food:10,min:20,coins:25,xp:10,material:'petal'},
@@ -147,10 +158,12 @@ export function normalize(s,now=Date.now()){
  if(!Object.hasOwn(t,'islandLevel')){t.islandLevel=1;t.farm={food:0,plots:[null,null]};t.daily=blankDaily(now);}
  if(!Object.hasOwn(t,'extras'))t.extras=blankExtras();
  if(!Object.hasOwn(t,'world'))t.world=blankWorld(now);
+ if(!Object.hasOwn(t.world,'match'))t.world.match=blankMatch(now);
  if(!Object.hasOwn(t,'journey'))t.journey=blankJourney(now);
  if(!Object.hasOwn(t.journey,'materials'))t.journey.materials={petal:0,crystal:0,pearl:0};
  if(t.journey.daily.day!==dayKey(now))t.journey.daily=journeyDaily(now);
  if(t.world.play.day!==dayKey(now))t.world.play=blankPlay(now);
+ if(t.world.match.day!==dayKey(now))t.world.match=blankMatch(now);
  if(t.daily.day!==dayKey(now))t.daily=blankDaily(now);
  return t;
 }
@@ -248,6 +261,16 @@ export function apply(s,a,now=Date.now()){
   if(!r||!int(a.choice,0,SYMBOLS.length-1)||r.sequence[r.step]!==a.choice)throw new Error('Попробуй другой символ');
   if(r.step===2){p.round=null;p.wins++;t.coins+=PLAY_REWARD;}
   else r.step++;
+ }else if(a.type==='match_start'){
+  const m=t.world.match;if(m.wins>=MATCH_LIMIT||m.round)throw new Error('Все игры на сегодня сыграны или раунд уже идёт');
+  m.round={board:makeMatchBoard(Math.floor(now/1000)+t.revision),matched:[],open:[],moves:0};
+ }else if(a.type==='match_flip'){
+  const m=t.world.match,r=m.round,index=a.tile;
+  if(!r||!int(index,0,MATCH_TILES-1)||r.open.length>=2||r.matched.includes(index)||r.open.includes(index))throw new Error('Этот кубик сейчас нельзя открыть');
+  if(r.open.length===0)r.open=[index];
+  else{const first=r.open[0];r.moves++;if(r.board[first]===r.board[index]){r.matched.push(first,index);r.open=[];if(r.matched.length===MATCH_TILES){m.round=null;m.wins++;t.coins+=MATCH_REWARD;}}else r.open=[first,index];}
+ }else if(a.type==='match_clear'){
+  const m=t.world.match,r=m.round;if(!r||r.open.length!==2||r.board[r.open[0]]===r.board[r.open[1]])throw new Error('Сначала открой две разные пары');r.open=[];
  }else if(a.type==='care'){
   if(!pet||!Object.hasOwn(t.pets,pet.id)||!CARE_ACTIONS.some(c=>c.id===a.careId)||careRemaining(t,pet.id,now)>0)throw new Error('Забота пока недоступна');
   const points=bondOf(t,pet.id);
