@@ -1,4 +1,4 @@
-export const VERSION='0.5.1';
+export const VERSION='0.6.0';
 export const PETS=[
  {id:'fox',name:'Луми',kind:'Лисёнок-листик',emoji:'🦊',cost:0,color:'#fce3bb',trait:'Любит тёплые солнечные лучи'},
  {id:'dragon',name:'Нуби',kind:'Облачный дракон',emoji:'🐲',cost:60,color:'#d4e9ff',trait:'Собирает облака в кармашки'},
@@ -31,6 +31,21 @@ export const ITEMS=[
  {id:'fountain',name:'Радужный фонтан',icon:'⛲',cost:90,type:'decor'},
  {id:'mushroom',name:'Сказочный гриб',icon:'🍄',cost:50,type:'decor'}
 ];
+export const MATERIALS=[
+ {id:'petal',name:'Лепесток',icon:'🌸'},
+ {id:'crystal',name:'Кристалл',icon:'💎'},
+ {id:'pearl',name:'Жемчужина',icon:'🫧'}
+];
+export const CRAFTED_ITEMS=[
+ {id:'petal-lantern',name:'Фонарик лепестков',icon:'🏮',type:'decor'},
+ {id:'crystal-orb',name:'Кристальная сфера',icon:'🔮',type:'decor'},
+ {id:'pearl-fountain',name:'Жемчужный фонтан',icon:'⛲',type:'decor'}
+];
+export const RECIPES=[
+ {id:'petal-lantern',cost:{petal:3,crystal:1}},
+ {id:'crystal-orb',cost:{crystal:3,pearl:1}},
+ {id:'pearl-fountain',cost:{pearl:3,petal:1}}
+];
 export const AREAS=[
  {id:'home',name:'Лесная бухта',icon:'🏝️',cost:0},
  {id:'forest',name:'Светящийся лес',icon:'🍄',cost:120},
@@ -55,9 +70,9 @@ function validWorld(s){
  return !!p&&typeof p.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(p.day)&&int(p.wins,0,PLAY_LIMIT)&&(p.round===null||p.wins<PLAY_LIMIT&&p.round&&Array.isArray(p.round.sequence)&&p.round.sequence.length===3&&p.round.sequence.every(x=>int(x,0,SYMBOLS.length-1))&&int(p.round.step,0,2));
 }
 export const ADVENTURES=[
- {id:'meadow',name:'Цветочная тропа',area:'home',icon:'🌼',duration:45000,food:10,min:20,coins:25,xp:10},
- {id:'crystal',name:'Тайна кристаллов',area:'forest',icon:'💎',duration:90000,food:15,min:30,coins:45,xp:15},
- {id:'pearl',name:'Жемчужная бухта',area:'beach',icon:'🐚',duration:150000,food:20,min:40,coins:70,xp:20}
+ {id:'meadow',name:'Цветочная тропа',area:'home',icon:'🌼',duration:45000,food:10,min:20,coins:25,xp:10,material:'petal'},
+ {id:'crystal',name:'Тайна кристаллов',area:'forest',icon:'💎',duration:90000,food:15,min:30,coins:45,xp:15,material:'crystal'},
+ {id:'pearl',name:'Жемчужная бухта',area:'beach',icon:'🐚',duration:150000,food:20,min:40,coins:70,xp:20,material:'pearl'}
 ];
 export const CARE_ACTIONS=[
  {id:'brush',label:'Расчесать',icon:'🪮'},
@@ -76,17 +91,18 @@ export const ACHIEVEMENTS=[
  {id:'collector',label:'Коллекционер',icon:'🐾',target:4,reward:40,progress:s=>Object.keys(s.pets).length},
  {id:'evolution',label:'Волшебный друг',icon:'✨',target:150,reward:40,progress:s=>Math.max(0,...Object.values(s.pets).map(p=>p.xp))},
  {id:'builder',label:'Уютный дом',icon:'🏡',target:2,reward:35,progress:s=>s.world.house},
- {id:'explorer',label:'Исследователь острова',icon:'🌍',target:3,reward:50,progress:s=>s.world.areas.length}
+ {id:'explorer',label:'Исследователь острова',icon:'🌍',target:3,reward:50,progress:s=>s.world.areas.length},
+ {id:'artisan',label:'Мастер чудес',icon:'🛠️',target:3,reward:45,progress:s=>CRAFTED_ITEMS.filter(i=>s.extras.items.includes(i.id)).length}
 ];
 export const bondOf=(s,id)=>s.journey.bonds[id]?.points??0;
 export const careRemaining=(s,id,now=Date.now())=>s.journey.bonds[id]?Math.max(0,CARE_COOLDOWN-(now-s.journey.bonds[id].lastCare)):0;
 export const tripRemaining=(s,now=Date.now())=>s.journey.trip?Math.max(0,s.journey.trip.readyAt-now):0;
 const journeyDaily=now=>({day:dayKey(now),counts:{care:0,adventure:0},claimed:[]});
-const blankJourney=now=>({trip:null,completed:0,bonds:{},achievements:[],daily:journeyDaily(now)});
+const blankJourney=now=>({trip:null,completed:0,bonds:{},achievements:[],materials:{petal:0,crystal:0,pearl:0},daily:journeyDaily(now)});
 function validJourney(s){
  if(!Object.hasOwn(s,'journey'))return true;
  const j=s.journey;
- if(!j||!int(j.completed)||!j.bonds||typeof j.bonds!=='object'||Array.isArray(j.bonds)||!Object.entries(j.bonds).every(([id,b])=>Object.hasOwn(s.pets,id)&&b&&int(b.points,0,100)&&int(b.lastCare)))return false;
+ if(!j||Object.hasOwn(j,'materials')&&(!j.materials||MATERIALS.some(m=>!int(j.materials[m.id],0,999)))||!int(j.completed)||!j.bonds||typeof j.bonds!=='object'||Array.isArray(j.bonds)||!Object.entries(j.bonds).every(([id,b])=>Object.hasOwn(s.pets,id)&&b&&int(b.points,0,100)&&int(b.lastCare)))return false;
  if(j.trip!==null&&(!j.trip||!ADVENTURES.some(a=>a.id===j.trip.id&&s.world?.areas.includes(a.area))||!Object.hasOwn(s.pets,j.trip.petId)||!int(j.trip.readyAt)))return false;
  if(!Array.isArray(j.achievements)||new Set(j.achievements).size!==j.achievements.length||!j.achievements.every(id=>ACHIEVEMENTS.some(a=>a.id===id)))return false;
  const d=j.daily;
@@ -101,10 +117,10 @@ const blankExtras=()=>({egg:null,items:[],equipped:{},decor:null});
 function validExtras(s){
  if(!Object.hasOwn(s,'extras'))return true;
  const e=s.extras;
- if(!e||!Array.isArray(e.items)||new Set(e.items).size!==e.items.length||!e.items.every(id=>ITEMS.some(x=>x.id===id)))return false;
+ if(!e||!Array.isArray(e.items)||new Set(e.items).size!==e.items.length||!e.items.every(id=>ITEMS.some(x=>x.id===id)||CRAFTED_ITEMS.some(x=>x.id===id)))return false;
  if(e.egg!==null&&(!e.egg||!PETS.some(p=>p.id===e.egg.petId&&p.cost>0)||Object.hasOwn(s.pets,e.egg.petId)||!int(e.egg.readyAt)))return false;
  if(!e.equipped||typeof e.equipped!=='object'||Array.isArray(e.equipped)||!Object.entries(e.equipped).every(([pet,id])=>Object.hasOwn(s.pets,pet)&&e.items.includes(id)&&ITEMS.some(i=>i.id===id&&i.type==='wear')))return false;
- return e.decor===null||e.items.includes(e.decor)&&ITEMS.some(i=>i.id===e.decor&&i.type==='decor');
+ return e.decor===null||e.items.includes(e.decor)&&(ITEMS.some(i=>i.id===e.decor&&i.type==='decor')||CRAFTED_ITEMS.some(i=>i.id===e.decor));
 }
 export const FEED_COST=10,GATHER_REWARD=20,GATHER_COOLDOWN=30000;
 export const level=p=>1+Math.floor(p.xp/50);
@@ -132,6 +148,7 @@ export function normalize(s,now=Date.now()){
  if(!Object.hasOwn(t,'extras'))t.extras=blankExtras();
  if(!Object.hasOwn(t,'world'))t.world=blankWorld(now);
  if(!Object.hasOwn(t,'journey'))t.journey=blankJourney(now);
+ if(!Object.hasOwn(t.journey,'materials'))t.journey.materials={petal:0,crystal:0,pearl:0};
  if(t.journey.daily.day!==dayKey(now))t.journey.daily=journeyDaily(now);
  if(t.world.play.day!==dayKey(now))t.world.play=blankPlay(now);
  if(t.daily.day!==dayKey(now))t.daily=blankDaily(now);
@@ -197,7 +214,7 @@ export function apply(s,a,now=Date.now()){
   if(!pet||!Object.hasOwn(t.pets,pet.id)||!Object.hasOwn(t.extras.equipped,pet.id))throw new Error('Нет аксессуара');
   delete t.extras.equipped[pet.id];
  }else if(a.type==='place_decor'){
-  const item=ITEMS.find(i=>i.id===a.itemId&&i.type==='decor');
+  const item=ITEMS.find(i=>i.id===a.itemId&&i.type==='decor')||CRAFTED_ITEMS.find(i=>i.id===a.itemId);
   if(!item||!t.extras.items.includes(item.id))throw new Error('Украшение недоступно');
   t.extras.decor=item.id;
  }else if(a.type==='remove_decor'){
@@ -248,7 +265,13 @@ export function apply(s,a,now=Date.now()){
   const active=t.journey.trip;
   if(!active||tripRemaining(t,now)>0)throw new Error('Питомец ещё в пути');
   const trip=ADVENTURES.find(x=>x.id===active.id);
-  t.coins+=trip.coins;t.pets[active.petId].xp+=trip.xp;t.journey.completed++;t.journey.trip=null;journeyProgress(t,'adventure');
+  t.coins+=trip.coins;t.pets[active.petId].xp+=trip.xp;t.journey.materials[trip.material]=Math.min(999,t.journey.materials[trip.material]+1);t.journey.completed++;t.journey.trip=null;journeyProgress(t,'adventure');
+ }else if(a.type==='craft'){
+  const recipe=RECIPES.find(x=>x.id===a.recipeId),item=CRAFTED_ITEMS.find(x=>x.id===a.recipeId);
+  if(!recipe||!item||t.extras.items.includes(item.id))throw new Error('Рецепт уже использован или не найден');
+  if(Object.entries(recipe.cost).some(([id,count])=>t.journey.materials[id]<count))throw new Error('Собери нужные материалы в походах');
+  for(const [id,count] of Object.entries(recipe.cost))t.journey.materials[id]-=count;
+  t.extras.items.push(item.id);
  }else if(a.type==='journey_claim'){
   const q=JOURNEY_QUESTS.find(x=>x.id===a.questId),d=t.journey.daily;
   if(!q||d.counts[q.id]<q.target||d.claimed.includes(q.id))throw new Error('Награда задания недоступна');
