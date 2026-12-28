@@ -1,4 +1,4 @@
-import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS,MATCH_SYMBOLS,MATCH_LIMIT,MATCH_REWARD,FISH_TYPES,FISH_LIMIT,fishBiteRemaining,fishWindowRemaining} from './game.mjs?v=090';
+import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS,MATCH_SYMBOLS,MATCH_LIMIT,MATCH_REWARD,FISH_TYPES,FISH_LIMIT,fishBiteRemaining,fishWindowRemaining,RARE_FINDS,RARE_DROP_CHANCE} from './game.mjs?v=100';
 const $=id=>document.getElementById(id);
 const tg=window.Telegram?.WebApp;
 try{tg?.ready();tg?.expand()}catch{}
@@ -75,10 +75,12 @@ function renderExtras(){
  const e=state.extras,egg=e.egg,active=e.equipped[state.selected];
  $('album').innerHTML='<strong>Альбом коллекционера</strong><span>'+Object.keys(state.pets).length+' / '+PETS.length+' питомцев</span><div class="bar"><i style="width:'+100*Object.keys(state.pets).length/PETS.length+'%"></i></div>';
  $('egg-nest').innerHTML=egg?'<div class="egg-display">🥚</div><div><h2>Волшебное яйцо</h2><p>'+PETS.find(p=>p.id===egg.petId).name+' · <span id="egg-time"></span></p><button class="primary" id="hatch" data-act="hatch" '+disabled(busy||eggRemaining(egg)>0)+'>Вылупить питомца</button></div>':'<div class="egg-display empty">🪺</div><div><h2>Волшебное гнездо</h2><p>Выбери яйцо известного питомца в коллекции. Вылупление через 60 сек.</p></div>';
- $('inventory').innerHTML=e.items.length?e.items.map(id=>{
+ const ownedItems=e.items.length?e.items.map(id=>{
  const i=ITEMS.find(x=>x.id===id)||CRAFTED_ITEMS.find(x=>x.id===id),used=i.type==='wear'?active===id:e.decor===id;
  return '<div class="inventory-row"><span>'+i.icon+'</span><strong>'+i.name+'</strong><button class="secondary" data-act="'+(i.type==='wear'?(used?'unequip':'equip'):(used?'remove_decor':'place_decor'))+'" data-item="'+id+'" data-pet="'+state.selected+'" '+disabled(busy)+'>'+(used?'Снять':i.type==='wear'?'Надеть':'Поставить')+'</button></div>';
  }).join(''):'<p>Пока пусто. Украшения можно купить за монеты ниже.</p>';
+ const finds=e.finds||[];
+ $('inventory').innerHTML=ownedItems+'<div class="rare-finds"><h3>Редкие находки <span>'+finds.length+'</span></h3><p>Ищи в походах и на рыбалке. Шанс находки — '+Math.round(RARE_DROP_CHANCE*100)+'% за успешный поход или улов.</p>'+(finds.length?finds.map(f=>{const i=RARE_FINDS.find(x=>x.id===f.itemId);return '<div class="inventory-row rare-row"><span>'+i.icon+'</span><strong>'+i.name+'</strong><small>'+i.rarity+' · '+(f.source==='fishing'?'рыбалка':'поход')+'</small></div>';}).join(''):'<small>Пока ничего не найдено. Сокровища ждут! ✨</small>')+'</div>';
  $('item-shop').innerHTML=ITEMS.map(i=>'<article class="item"><span>'+i.icon+'</span><strong>'+i.name+'</strong><small>'+(i.type==='wear'?'Аксессуар':'Для острова')+'</small><button class="secondary" data-act="buy_item" data-item="'+i.id+'" '+disabled(busy||e.items.includes(i.id)||state.coins<i.cost)+'>'+(e.items.includes(i.id)?'✓ В инвентаре':'✦ '+i.cost)+'</button></article>').join('');
 }
 function renderWorld(){
@@ -154,14 +156,14 @@ async function action(type,petId,extra={}){
  audioReady();busy=true;render();
  try{
  const a={type,petId,...extra},previous=state;
- if(cloud){state=await request({...a,expectedRevision:state.revision});}else{const next=apply(localRead(),a);localWrite(next);state=next;}
+ if(cloud){state=await request({...a,expectedRevision:state.revision});}else{const options=['adventure_claim','fish_pull'].includes(type)?{rareRoll:crypto.getRandomValues(new Uint32Array(1))[0]/2**32,instanceId:crypto.randomUUID()}:{};const next=apply(localRead(),a,Date.now(),options);localWrite(next);state=next;}
  if(type==='feed'||type==='feed_crop'){bubble('Ням! Спасибо! ♥');animate(petStage(state.pets[petId])>petStage(previous.pets[petId])?'evolve':'happy');showToast(level(state.pets[petId])>level(previous.pets[petId])?'Новый уровень! ✨':type==='feed'?'+10 опыта · −10 монет':'+10 опыта · −1 корм');}
  if(type==='gather')showToast('+'+gatherReward(state)+' монет в копилку!');
  if(type==='plant')showToast('Семена посажены — грядка оживает! 🌱');
  if(type==='harvest'){const crop=CROPS.find(c=>c.id===previous.farm.plots[extra.plot]?.crop);showToast(crop?.reward?'Урожай собран! +'+crop.reward+' монет и +'+crop.food+' корма.':'Кормовая трава собрана! +'+crop.food+' корма 🌾');}
  if(type==='care'){bubble('Мы лучшие друзья! ♥');animate(petStage(state.pets[petId])>petStage(previous.pets[petId])?'evolve':extra.careId==='wash'?'twirl':'wiggle');showToast('+5 дружбы · +3 XP');}
  if(type==='adventure_start')showToast('Счастливого пути! 🧭');
- if(type==='adventure_claim'){const tr=ADVENTURES.find(a=>a.id===previous.journey.trip?.id),mat=MATERIALS.find(m=>m.id===tr.material);showToast('Сокровища найдены! +'+tr.coins+' монет · +'+tr.xp+' XP · '+mat.icon+' '+mat.name);}
+ if(type==='adventure_claim'){const tr=ADVENTURES.find(a=>a.id===previous.journey.trip?.id),mat=MATERIALS.find(m=>m.id===tr.material),found=state.extras.finds.at(-1),isNew=state.extras.finds.length>previous.extras.finds.length;showToast(isNew?'Редкая находка: '+RARE_FINDS.find(i=>i.id===found.itemId).icon+' '+RARE_FINDS.find(i=>i.id===found.itemId).name+'!':'Сокровища найдены! +'+tr.coins+' монет · +'+tr.xp+' XP · '+mat.icon+' '+mat.name);}
  if(type==='craft'){showToast('Готово! '+CRAFTED_ITEMS.find(i=>i.id===extra.recipeId).name+' в инвентаре ✨');animate('evolve');}
  if(type==='journey_claim'||type==='achievement_claim'||type==='claim')showToast('Награда получена! ✨');
  if(type==='upgrade'){showToast('Остров стал ещё уютнее!');animate();}
@@ -171,7 +173,7 @@ async function action(type,petId,extra={}){
  if(type==='open_area'||type==='visit_area'){showToast('Привет, новые места!');switchTab('island');}
  if(type==='match_flip'){const prev=previous.world.match,now=state.world.match;if(now.wins>prev.wins){showToast('Все пары собраны! +'+MATCH_REWARD+' монет 🧩');animate('evolve');}else showToast('Кубик открыт!');}
  if(type==='fish_start')showToast('Удочка заброшена. Следи за поплавком! 🎣');
- if(type==='fish_pull'){const fish=FISH_TYPES.find(x=>x.id===previous.world.fishing.round?.fishId);showToast(fish.icon+' '+fish.label+'! +'+fish.reward+' монет · +'+fish.xp+' XP');animate('happy');}
+ if(type==='fish_pull'){const fish=FISH_TYPES.find(x=>x.id===previous.world.fishing.round?.fishId),found=state.extras.finds.at(-1),isNew=state.extras.finds.length>previous.extras.finds.length;showToast(isNew?'Редкая находка: '+RARE_FINDS.find(i=>i.id===found.itemId).icon+' '+RARE_FINDS.find(i=>i.id===found.itemId).name+'!':fish.icon+' '+fish.label+'! +'+fish.reward+' монет · +'+fish.xp+' XP');animate('happy');}
  if(type==='play_choose'){if(!state.world.play.round){showToast('Раунд завершён! +'+PLAY_REWARD+' монет');animate('evolve');}else showToast('Верно!');}
  if(type==='start_egg')showToast('Яйцо в гнезде! Вылупится через минуту.');
  if(type==='hatch'){showToast('Новый друг вылупился! ✨');switchTab('island');animate('evolve');}
