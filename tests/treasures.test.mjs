@@ -1,0 +1,35 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {fresh,normalize,apply,valid,RARE_FINDS,RARE_DROP_CHANCE} from '../docs/game.mjs';
+
+const t=Date.parse('2026-12-29T12:00:00Z');
+const uuid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+
+test('rare adventure drops use server supplied roll and retain source and unique instance',()=>{
+ let s=fresh(t);s.pets.fox.fullness=100;
+ s=apply(s,{type:'adventure_start',adventureId:'meadow',petId:'fox'},t);
+ s.journey.trip.readyAt=t;
+ s=apply(s,{type:'adventure_claim'},t,{rareRoll:.01,instanceId:uuid(1)});
+ assert.deepEqual(s.extras.finds,[{instanceId:uuid(1),itemId:RARE_FINDS[0].id,source:'adventure',obtainedAt:t}]);
+ assert.equal(valid(s),true);
+});
+
+test('fishing can award each rare item and chance threshold does not drop',()=>{
+ const dropAt=RARE_DROP_CHANCE/RARE_FINDS.length;
+ for(let i=0;i<RARE_FINDS.length;i++){
+  let s=fresh(t);s=apply(s,{type:'fish_start'},t);s.world.fishing.round.biteAt=t;s.world.fishing.round.expiresAt=t+7000;
+  s=apply(s,{type:'fish_pull'},t,{rareRoll:dropAt*i+.001,instanceId:uuid(i+2)});
+  assert.equal(s.extras.finds[0].itemId,RARE_FINDS[i].id);assert.equal(s.extras.finds[0].source,'fishing');
+ }
+ let s=fresh(t);s=apply(s,{type:'fish_start'},t);s.world.fishing.round.biteAt=t;s.world.fishing.round.expiresAt=t+7000;
+ s=apply(s,{type:'fish_pull',rareRoll:0,instanceId:uuid(9)},t,{rareRoll:RARE_DROP_CHANCE,instanceId:uuid(10)});
+ assert.equal(s.extras.finds.length,0);
+});
+
+test('client supplied drop values are ignored and invalid item instances are rejected',()=>{
+ let s=fresh(t);s=apply(s,{type:'fish_start'},t);s.world.fishing.round.biteAt=t;s.world.fishing.round.expiresAt=t+7000;
+ s=apply(s,{type:'fish_pull',rareRoll:0,instanceId:uuid(11)},t);
+ assert.equal(s.extras.finds.length,0);
+ const legacy=structuredClone(s);delete legacy.extras.finds;assert.equal(normalize(legacy,t).extras.finds.length,0);
+ assert.equal(valid({...s,extras:{...s.extras,finds:[{instanceId:'fake',itemId:RARE_FINDS[0].id,source:'fishing',obtainedAt:t}]}}),false);
+});
