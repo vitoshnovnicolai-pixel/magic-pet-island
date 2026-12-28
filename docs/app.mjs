@@ -168,7 +168,7 @@ function tick(){
  const rest=$('rest');if(rest){const t=Math.ceil(restRemaining(state)/1000);rest.disabled=busy||fullness(state.pets[state.selected])===100||t>0;rest.textContent=t?'Отдых через '+t+' сек.':'Отдохнуть';}
  tickJourney();tickFishing();if(!busy&&(state.world.play.day!==dayKey()||state.world.fishing.day!==dayKey()||state.daily.day!==dayKey()||state.journey.daily.day!==dayKey())){state=normalize(state);renderWorld();renderQuests();renderJourney();}localize();
 }
-function switchTab(next){if(!['island','collection','farm','quests','adventures','shop'].includes(next))return;tab=next;document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==tab);document.querySelectorAll('nav button').forEach(el=>el.dataset.tab===tab?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current'));window.scrollTo(0,0);}
+function switchTab(next){if(!['island','collection','farm','quests','adventures','shop'].includes(next))return;tab=next;document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==tab);document.querySelectorAll('nav button').forEach(el=>el.dataset.tab===tab?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current'));window.scrollTo(0,0);if(next==='shop'&&cloud&&!busy)marketAction('market_browse');}
 async function action(type,petId,extra={}){
  if(busy||!state)return;if(type==='discover'){switchTab('collection');return;}
  audioReady();busy=true;render();
