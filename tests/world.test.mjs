@@ -34,11 +34,15 @@ test('time and weather use deterministic UTC phases; corrupt world rejected',()=
 test('world controls and motion accessibility present in HTML/CSS',()=>{
  const h=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8'),c=readFileSync(new URL('../docs/style.css',import.meta.url),'utf8');
  for(const id of ['scene','hero-mover','weather-layer','weather-label','house-card','area-list','game-card','match-card','music'])assert.equal((h.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
- assert.match(c,/@keyframes petWander/);assert.match(c,/@keyframes rainfall/);assert.match(c,/prefers-reduced-motion:reduce/);
+ assert.match(c,/@keyframes houseAlive/);assert.match(c,/@keyframes houseUpgrade/);assert.match(c,/\.house-art\{position:absolute;left:/);assert.match(c,/@keyframes petWander/);assert.match(c,/@keyframes rainfall/);assert.match(c,/prefers-reduced-motion:reduce/);
 });
 
 test('matching cube board saves moves, clears misses, pays exact reward once and resets daily',()=>{
  let s=fresh(t);assert.throws(()=>a(s,'match_flip',{tile:0}));s=a(s,'match_start');const round=s.world.match.round;assert.equal(round.board.length,16);assert.equal(new Set(round.board).size,8);for(let id=0;id<MATCH_SYMBOLS.length;id++)assert.equal(round.board.filter(x=>x===id).length,2);assert.throws(()=>a(s,'match_start'));assert.throws(()=>a(s,'match_flip',{tile:16}));
  const first=0,other=round.board.findIndex((v,i)=>i!==first&&v!==round.board[first]);s=a(s,'match_flip',{tile:first});s=a(s,'match_flip',{tile:other});assert.deepEqual(s.world.match.round.open,[first,other]);assert.equal(s.world.match.round.moves,1);assert.throws(()=>a(s,'match_flip',{tile:2}));s=a(s,'match_clear');assert.deepEqual(s.world.match.round.open,[]);
  for(let round=0;round<MATCH_LIMIT;round++){if(round>0)s=a(s,'match_start');for(let id=0;id<MATCH_SYMBOLS.length;id++){const pair=[];s.world.match.round.board.forEach((v,i)=>{if(v===id&&!s.world.match.round.matched.includes(i))pair.push(i)});if(pair.length===2){s=a(s,'match_flip',{tile:pair[0]});s=a(s,'match_flip',{tile:pair[1]});}}assert.equal(s.world.match.round,null);assert.equal(s.world.match.wins,round+1);}assert.equal(s.coins,100+MATCH_LIMIT*MATCH_REWARD);assert.throws(()=>a(s,'match_start'));const next=normalize(s,t+86400000);assert.equal(next.world.match.wins,0);assert.equal(next.coins,s.coins);assert.equal(MATCH_LIMIT,3);
+});
+
+test('house levels replace the right-side icon with an animated drawing over the island cottage',()=>{
+ const app=readFileSync(new URL('../docs/app.mjs',import.meta.url),'utf8'),html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8');assert.match(app,/house\.innerHTML=houseIllustration\(w\.house\)/);assert.match(app,/Домик вырос и стал уютнее/);assert.match(app,/house-upgrading/);assert.match(html,/id="house-art"/);assert.match(html,/style\.css\?v=071/);
 });

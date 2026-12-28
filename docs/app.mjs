@@ -1,4 +1,4 @@
-import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS,MATCH_SYMBOLS,MATCH_LIMIT,MATCH_REWARD} from './game.mjs?v=070';
+import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS,MATCH_SYMBOLS,MATCH_LIMIT,MATCH_REWARD} from './game.mjs?v=071';
 const $=id=>document.getElementById(id);
 const tg=window.Telegram?.WebApp;
 try{tg?.ready();tg?.expand()}catch{}
@@ -81,10 +81,17 @@ function renderExtras(){
  }).join(''):'<p>Пока пусто. Украшения можно купить за монеты ниже.</p>';
  $('item-shop').innerHTML=ITEMS.map(i=>'<article class="item"><span>'+i.icon+'</span><strong>'+i.name+'</strong><small>'+(i.type==='wear'?'Аксессуар':'Для острова')+'</small><button class="secondary" data-act="buy_item" data-item="'+i.id+'" '+disabled(busy||e.items.includes(i.id)||state.coins<i.cost)+'>'+(e.items.includes(i.id)?'✓ В инвентаре':'✦ '+i.cost)+'</button></article>').join('');
 }
+function wasHouseLevel(s){return s.world.house;}
+function houseIllustration(level){
+ if(!level)return '';
+ const wing=level>1?'<g class="house-wing"><path d="M75 48 104 29l30 19v41H75z" fill="#f5d89d" stroke="#9b6549" stroke-width="3"/><path d="m70 49 34-28 35 28-5 7-30-23-29 23z" fill="#93acd0" stroke="#657d9b" stroke-width="3" stroke-linejoin="round"/><rect x="113" y="60" width="13" height="18" rx="6" fill="#ffe8a6" stroke="#a56a45" stroke-width="2"/><path d="M111 79h18" stroke="#5d9b68" stroke-width="4" stroke-linecap="round"/></g>':'';
+ const loft=level>1?'<path d="M48 50 65 34l18 16v14H48z" fill="#ffecbf" stroke="#986448" stroke-width="2.5"/><circle cx="65" cy="51" r="5" fill="#ffe58b" stroke="#ac7948" stroke-width="2"/>':'';
+ return `<svg class="house-drawing" viewBox="0 0 145 112" role="img" aria-label="Домик питомца, уровень ${level}"><g class="house-smoke"><circle cx="29" cy="13" r="5"/><circle cx="23" cy="5" r="3"/><circle cx="34" cy="0" r="2.5"/></g>${wing}<path d="M16 48 55 18l42 30v45H16z" fill="#ffe9bc" stroke="#976248" stroke-width="3" stroke-linejoin="round"/><path d="m11 49 44-37 47 37-6 8-41-32-37 32z" fill="#e58b73" stroke="#985b4e" stroke-width="3" stroke-linejoin="round"/><path d="M27 29V17h13v3" fill="#e7c49a" stroke="#95664a" stroke-width="3" stroke-linejoin="round"/><g class="house-glow"><rect x="27" y="54" width="19" height="19" rx="5" fill="#b9e8e4" stroke="#956248" stroke-width="2.5"/><path d="M36.5 55v18M28 63.5h17" stroke="#fff3d4" stroke-width="2"/></g><path d="M60 64a12 12 0 0 1 24 0v29H60z" fill="#9b6c54" stroke="#85543f" stroke-width="2.5"/><circle cx="78" cy="78" r="1.7" fill="#ffe9ae"/><path d="M22 85h72" stroke="#d49b5b" stroke-width="4" stroke-linecap="round"/><path d="M20 92h78" stroke="#9b704d" stroke-width="3" stroke-linecap="round"/>${loft}<g class="house-flower"><path d="M20 83v10m0-7-5-3m5 5 5-4" stroke="#528b59" stroke-width="2"/><circle cx="20" cy="80" r="4" fill="#ed8eab"/><circle cx="19" cy="79" r="1" fill="#ffe58e"/><path d="M90 85v8m0-5-5-4m5 5 5-4" stroke="#528b59" stroke-width="2"/><circle cx="90" cy="81" r="4" fill="#f4c968"/><circle cx="90" cy="80" r="1" fill="#fff0aa"/></g>${level>1?'<path d="M9 96h130" stroke="#f3d9a5" stroke-width="4" stroke-linecap="round"/><circle cx="107" cy="92" r="4" fill="#f2a3b7"/><circle cx="131" cy="91" r="4" fill="#ffda74"/>':''}</svg>`;
+}
 function renderWorld(){
  const w=state.world,cost=houseCost(state),pet=state.pets[state.selected],f=fullness(pet);
  $('scene').setAttribute('data-area',w.area);$('scene-label').innerHTML=AREAS.find(a=>a.id===w.area).icon+' '+AREAS.find(a=>a.id===w.area).name;
- $('house-art').textContent=['','🏡','🏰'][w.house];
+ const house=$('house-art');house.dataset.level=String(w.house);house.innerHTML=houseIllustration(w.house);
  $('house-card').innerHTML='<div class="upgrade-row"><span class="upgrade-art">'+['🪵','🏡','🏰'][w.house]+'</span><div><h2>Домик питомца</h2><small>Уровень '+w.house+' / 2</small></div></div><p>'+(w.house?'Отдых восстанавливает '+10*w.house+' сытости каждые 60 секунд.':'Построй домик, чтобы питомец мог отдыхать.')+'</p>'+(cost===null?'':'<button class="primary" data-act="build_house" '+disabled(busy||state.coins<cost)+'>'+(w.house?'Улучшить':'Построить')+' · ✦ '+cost+'</button>')+(w.house?'<button class="secondary rest-btn" id="rest" data-act="rest" data-pet="'+state.selected+'" '+disabled(busy||f===100||restRemaining(state)>0)+'>Отдохнуть</button>':'');
  $('area-list').innerHTML=AREAS.map(a=>'<article class="area-card area-'+a.id+'"><div class="area-cover"></div><strong>'+a.icon+' '+a.name+'</strong><button class="secondary" data-act="'+(w.areas.includes(a.id)?'visit_area':'open_area')+'" data-area="'+a.id+'" '+disabled(busy||a.id===w.area||(!w.areas.includes(a.id)&&state.coins<a.cost))+'>'+(a.id===w.area?'Ты здесь':w.areas.includes(a.id)?'Посетить':'Открыть · ✦ '+a.cost)+'</button></article>').join('');
  const g=w.play,r=g.round;
@@ -154,7 +161,7 @@ async function action(type,petId,extra={}){
  if(type==='journey_claim'||type==='achievement_claim'||type==='claim')showToast('Награда получена! ✨');
  if(type==='upgrade'){showToast('Остров стал ещё уютнее!');animate();}
  if(type==='unlock'){showToast('Новый друг присоединился!');switchTab('island');animate();}
- if(type==='build_house')showToast('Домик готов! 🏡');
+ if(type==='build_house'){showToast(wasHouseLevel(previous)<1?'Домик построен! Загляни, как он ожил 🏡':'Домик вырос и стал уютнее! ✨');const house=$('house-art');house.classList.remove('house-upgrading');void house.offsetWidth;house.classList.add('house-upgrading');setTimeout(()=>house.classList.remove('house-upgrading'),1100);}
  if(type==='rest'){showToast('Питомец отдохнул!');animate('wiggle');}
  if(type==='open_area'||type==='visit_area'){showToast('Привет, новые места!');switchTab('island');}
  if(type==='match_flip'){const prev=previous.world.match,now=state.world.match;if(now.wins>prev.wins){showToast('Все пары собраны! +'+MATCH_REWARD+' монет 🧩');animate('evolve');}else showToast('Кубик открыт!');}
