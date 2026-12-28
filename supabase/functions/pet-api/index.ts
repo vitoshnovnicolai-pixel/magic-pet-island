@@ -1,0 +1,35 @@
+import {fresh,valid,apply} from '../_shared/game.mjs';
+import {verifyInitData} from '../_shared/auth.mjs';
+
+const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'};
+function json(body:unknown, status=200){return Response.json(body,{status,headers:cors});}
+const url=Deno.env.get('SUPABASE_URL');
+const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+const token=Deno.env.get('BOT_TOKEN');
+async function db(path:string,method='GET',body?:unknown,prefer?:string){
+ const res=await fetch(url+'/rest/v1/magic_pet_players'+path,{method,headers:{apikey:key!,Authorization:'Bearer '+key,'Content-Type':'application/json',...(prefer?{Prefer:prefer}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+ if(!res.ok)throw new Error('database failure');
+ return res.status===204?null:await res.json();
+}
+Deno.serve(async req=>{
+ if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
+ if(req.method!=='POST')return json({ok:false,error:'Метод не поддерживается'},405);
+ if(!url||!key||!token)return json({ok:false,error:'Сервер не настроен'},503);
+ let payload;try{const raw=await req.text();if(raw.length>12000)return json({ok:false,error:'Запрос слишком большой'},413);payload=JSON.parse(raw)}catch{return json({ok:false,error:'Некорректный запрос'},400);}
+ if(!payload||typeof payload!=='object')return json({ok:false,error:'Некорректный запрос'},400);
+ let id;try{id=await verifyInitData(payload.initData,token)}catch{return json({ok:false,error:'Откройте игру заново из Telegram'},401);}
+ const action=payload.action;
+ if(!action||!['load','gather','feed','unlock','select'].includes(action.type))return json({ok:false,error:'Неизвестное действие'},400);
+ try{
+ const filter='?telegram_id=eq.'+id;
+ let rows=await db(filter+'&select=state');
+ if(!rows.length){await db('?on_conflict=telegram_id','POST',{telegram_id:id,state:fresh(),revision:0},'resolution=ignore-duplicates,return=minimal');rows=await db(filter+'&select=state');}
+ const state=rows[0]?.state;if(!valid(state))throw new Error('bad data');
+ if(action.type==='load')return json({ok:true,state});
+ if(action.expectedRevision!==state.revision)return json({ok:false,error:'Прогресс обновился. Повторите действие.'},409);
+ let next;try{next=apply(state,action)}catch(e){return json({ok:false,error:e instanceof Error?e.message:'Действие недоступно'},400);}
+ const changed=await db(filter+'&revision=eq.'+state.revision,'PATCH',{state:next,revision:next.revision,updated_at:new Date().toISOString()},'return=representation');
+ if(!changed.length)return json({ok:false,error:'Прогресс обновился. Повторите действие.'},409);
+ return json({ok:true,state:next});
+ }catch{return json({ok:false,error:'Ошибка сохранения. Попробуйте позже.'},500);}
+});

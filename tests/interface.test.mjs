@@ -1,0 +1,24 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+test('interface logic: starts, feeds, gathers, unlocks, navigates and reloads local progress (mock DOM)',async()=>{
+ const elements=new Map(),listeners={},data=new Map();
+ const el=id=>{if(!elements.has(id))elements.set(id,{id,hidden:false,innerHTML:'',textContent:'',disabled:false,dataset:{},style:{},classList:{add(){}},setAttribute(){},removeAttribute(){}});return elements.get(id)};
+ const views=['island','collection','shop'].map(el);
+ globalThis.document={getElementById:el,querySelector:()=>el('scene'),querySelectorAll:s=>s==='.view'?views:[],addEventListener:(k,v)=>listeners[k]=v};
+ globalThis.window={MAGIC_PET_CONFIG:{apiUrl:''},scrollTo(){},addEventListener(){}};
+ globalThis.localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ globalThis.Image=class{set src(v){this.onload?.()}};
+ const interval=globalThis.setInterval;globalThis.setInterval=()=>0;
+ const oldTimeout=globalThis.setTimeout;globalThis.setTimeout=()=>0;
+ const click=async(btn)=>{listeners.click({target:{closest:()=>btn}});await Promise.resolve();await Promise.resolve();};
+ try{
+ await import('../docs/app.mjs?interface-test=1');
+ assert.equal(el('coins').textContent,'100');assert.equal(el('loading').hidden,true);
+ await click({dataset:{act:'feed',pet:'fox'}});assert.equal(el('coins').textContent,'90');assert.equal(el('fullness').textContent,'80%');
+ await click({id:'gather',dataset:{}});assert.equal(el('coins').textContent,'110');assert.equal(el('gather').disabled,true);
+ await click({dataset:{tab:'collection'}});assert.equal(el('collection').hidden,false);assert.equal(el('island').hidden,true);
+ await click({dataset:{act:'unlock',pet:'dragon'}});assert.equal(el('coins').textContent,'50');assert.match(el('pet-card').innerHTML,/Нуби/);assert.equal(el('island').hidden,false);
+ await import('../docs/app.mjs?interface-test=2');assert.equal(el('coins').textContent,'50');assert.match(el('pet-card').innerHTML,/Нуби/);
+ await click({dataset:{tab:'shop'}});assert.equal(el('shop').hidden,false);
+ }finally{globalThis.setInterval=interval;globalThis.setTimeout=oldTimeout;}
+});

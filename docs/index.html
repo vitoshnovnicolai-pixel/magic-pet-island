@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f6fbec"><meta name="description" content="Уютный остров волшебных питомцев"><title>Magic Pet Island</title><link rel="stylesheet" href="./style.css"><script src="https://telegram.org/js/telegram-web-app.js"></script><script src="./config.js"></script></head>
+<body><div class="app">
+<header><div class="brand"><span class="brand-icon">✦</span><div><strong>Magic Pet Island</strong><small id="mode">Остров питомцев</small></div></div><div class="wallet" aria-label="Баланс монет"><span class="coin">✦</span><strong id="coins">—</strong></div></header>
+<main id="main" aria-busy="true">
+<section id="island" class="view">
+<div class="welcome"><div><p class="eyebrow">ТВОЙ ВОЛШЕБНЫЙ МИР</p><h1>Добро пожаловать<br>на остров!</h1></div><span class="dayflower">✿</span></div>
+<div class="scene"><div class="scene-sky"></div><div class="island-fallback"><div class="tree t1">🌳</div><div class="tree t2">🌸</div><div class="cottage">🏡</div><div class="pond"></div><div class="flower f1">🌼</div><div class="flower f2">🌷</div></div><div class="scene-label"><span class="sun">☀</span> Лесная бухта</div><div id="hero-pet" class="hero-pet"></div><div id="bubble" class="bubble" hidden></div><div class="scene-bottom"><span>✦</span> Волшебный сад</div><button id="gather" class="gather"><span>✿</span> Собрать монеты <b>+20</b></button></div>
+<div class="section-heading"><h2>Твой питомец</h2><span id="petcount" class="tag"></span></div>
+<div id="pet-card" class="pet-card"></div>
+<div class="section-heading"><h2>Мои друзья</h2><button class="textbutton" data-tab="collection">Все питомцы →</button></div>
+<div id="mini-pets" class="mini-pets"></div>
+</section>
+<section id="collection" class="view" hidden><div class="welcome"><div><p class="eyebrow">ВОЛШЕБНЫЕ ДРУЗЬЯ</p><h1>Коллекция</h1></div><span class="dayflower">✿</span></div><p class="lead">Познакомься с жителями острова и открой новых друзей за игровые монеты.</p><div id="collection-list" class="collection-grid"></div></section>
+<section id="shop" class="view" hidden><div class="welcome"><div><p class="eyebrow">УЮТНЫЙ ОСТРОВ</p><h1>Лавка</h1></div><span class="dayflower">✿</span></div><div class="shop-card"><div class="shop-art">🎀</div><h2>Украшения для друзей</h2><p>Костюмы и декор появятся в одном из следующих обновлений. В этой версии покупок за реальные деньги нет.</p></div><div class="shop-card"><div class="shop-art">🌻</div><h2>Монеты из сада</h2><p>Собирай бесплатные монеты на острове каждые 30 секунд.</p><button class="primary" data-tab="island">В сад</button></div></section>
+</main><div id="toast" role="status" aria-live="polite" hidden></div><nav aria-label="Навигация"><button data-tab="island" aria-current="page"><span>🏝️</span>Остров</button><button data-tab="collection"><span>🐾</span>Питомцы</button><button data-tab="shop"><span>🎁</span>Лавка</button></nav><div id="loading" class="loading"><span>✦</span> Загружаем остров…</div>
+</div><script type="module" src="./app.mjs"></script></body></html>

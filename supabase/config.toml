@@ -1,0 +1,4 @@
+project_id = "magic-pet-island"
+
+[functions.pet-api]
+verify_jwt = false

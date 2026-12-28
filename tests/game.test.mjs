@@ -1,0 +1,24 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {PETS,fresh,valid,apply,fullness,level,remaining} from '../docs/game.mjs';
+import {verifyInitData} from '../supabase/functions/_shared/auth.mjs';
+import {createHmac} from 'node:crypto';
+const t=1700000000000, feed={type:'feed',petId:'fox'};
+test('initial state and five original pets',()=>{const s=fresh(t);assert.equal(PETS.length,5);assert.equal(s.coins,100);assert.equal(s.selected,'fox');assert.ok(valid(s));});
+test('feeding costs 10, adds fullness and XP without modifying initial state',()=>{const s=fresh(t),n=apply(s,feed,t);assert.equal(n.coins,90);assert.equal(n.pets.fox.fullness,80);assert.equal(n.pets.fox.xp,10);assert.equal(s.coins,100);});
+test('full pet cannot be fed',()=>{let s=fresh(t);s=apply(apply(s,feed,t),feed,t);assert.equal(s.pets.fox.fullness,100);assert.throws(()=>apply(s,feed,t),/сыт/);});
+test('level advances at 50 XP',()=>{assert.equal(level({xp:49}),1);assert.equal(level({xp:50}),2);});
+test('fullness decays, floor 0; no negative clock decay',()=>{let s=fresh(t);assert.equal(fullness(s.pets.fox,t+180000),52);assert.equal(fullness(s.pets.fox,t+999999999),0);assert.equal(fullness(s.pets.fox,t-60000),55);});
+test('gather reward and cooldown',()=>{let s=apply(fresh(t),{type:'gather'},t);assert.equal(s.coins,120);assert.equal(remaining(s,t+1000),29000);assert.throws(()=>apply(s,{type:'gather'},t+29999));assert.equal(apply(s,{type:'gather'},t+30000).coins,140);});
+test('unlock, select, persistent roundtrip, no double charge',()=>{let s=apply(fresh(t),{type:'unlock',petId:'dragon'},t);assert.equal(s.coins,40);assert.equal(s.selected,'dragon');assert.throws(()=>apply(s,{type:'unlock',petId:'dragon'},t));s=apply(s,{type:'select',petId:'fox'},t);assert.equal(s.selected,'fox');assert.ok(valid(JSON.parse(JSON.stringify(s))));});
+test('insufficient coins, locked and invalid pet',()=>{let s=fresh(t);s.coins=0;assert.throws(()=>apply(s,feed,t),/Недостаточно/);assert.throws(()=>apply(s,{type:'unlock',petId:'owl'},t));assert.throws(()=>apply(s,{type:'feed',petId:'owl'},t));assert.throws(()=>apply(s,{type:'select',petId:'__proto__'},t));});
+test('reject client-supplied currency actions and malformed saves',()=>{let s=fresh(t);assert.throws(()=>apply(s,{type:'grantCoins',coins:99999},t));assert.equal(valid({...s,coins:-1}),false);assert.equal(valid({...s,selected:'owl'}),false);});
+test('revision increases exactly once per action',()=>{let s=fresh(t);s=apply(s,feed,t);s=apply(s,{type:'gather'},t);assert.equal(s.revision,2);});
+test('client and server game engines identical',()=>{assert.deepEqual(readFileSync(new URL('../docs/game.mjs',import.meta.url)),readFileSync(new URL('../supabase/functions/_shared/game.mjs',import.meta.url)));});
+const token='123456:TEST_TOKEN_NOT_REAL';
+function sign(fields){const check=Object.entries(fields).sort(([a],[b])=>a<b?-1:1).map(([k,v])=>k+'='+v).join('\n');const secret=createHmac('sha256','WebAppData').update(token).digest();const hash=createHmac('sha256',secret).update(check).digest('hex');return new URLSearchParams({...fields,hash}).toString();}
+const fields={auth_date:String(t/1000),user:JSON.stringify({id:12345,first_name:'Проверка'}),query_id:'test'};
+test('Telegram valid signature',async()=>assert.equal(await verifyInitData(sign(fields),token,t),'12345'));
+test('reject changed user identity and bad token',async()=>{const p=new URLSearchParams(sign(fields));p.set('user','{"id":222}');await assert.rejects(verifyInitData(p.toString(),token,t));await assert.rejects(verifyInitData(sign(fields),'wrong',t));});
+test('reject expired, future and duplicate auth fields',async()=>{await assert.rejects(verifyInitData(sign({...fields,auth_date:String(t/1000-86401)}),token,t));await assert.rejects(verifyInitData(sign({...fields,auth_date:String(t/1000+61)}),token,t));await assert.rejects(verifyInitData(sign(fields)+'&user=%7B%7D',token,t));});
