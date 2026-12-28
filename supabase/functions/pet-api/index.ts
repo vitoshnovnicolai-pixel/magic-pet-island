@@ -1,4 +1,4 @@
-import {fresh,valid,apply} from '../_shared/game.mjs';
+import {fresh,valid,apply,normalize} from '../_shared/game.mjs';
 import {verifyInitData} from '../_shared/auth.mjs';
 
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'};
@@ -20,13 +20,14 @@ Deno.serve(async req=>{
  if(!payload||typeof payload!=='object')return json({ok:false,error:'Некорректный запрос'},400);
  let id;try{id=await verifyInitData(payload.initData,token)}catch{return json({ok:false,error:'Откройте игру заново из Telegram'},401);}
  const action=payload.action;
- if(!action||!['load','gather','feed','unlock','select'].includes(action.type))return json({ok:false,error:'Неизвестное действие'},400);
+ if(!action||!['load','gather','feed','feed_crop','unlock','select','plant','harvest','claim','upgrade'].includes(action.type))return json({ok:false,error:'Неизвестное действие'},400);
  try{
  const filter='?telegram_id=eq.'+id;
  let rows=await db(filter+'&select=state');
  if(!rows.length){await db('?on_conflict=telegram_id','POST',{telegram_id:id,state:fresh(),revision:0},'resolution=ignore-duplicates,return=minimal');rows=await db(filter+'&select=state');}
  const state=rows[0]?.state;if(!valid(state))throw new Error('bad data');
- if(action.type==='load')return json({ok:true,state});
+ if(action.clientVersion!=='0.2.0'&&Object.keys(state.pets).some(id=>['cat','axolotl','griffin'].includes(id)))return json({ok:false,error:'Обновление игры: закройте и снова откройте Mini App.'},409);
+ if(action.type==='load')return json({ok:true,state:normalize(state)});
  if(action.expectedRevision!==state.revision)return json({ok:false,error:'Прогресс обновился. Повторите действие.'},409);
  let next;try{next=apply(state,action)}catch(e){return json({ok:false,error:e instanceof Error?e.message:'Действие недоступно'},400);}
  const changed=await db(filter+'&revision=eq.'+state.revision,'PATCH',{state:next,revision:next.revision,updated_at:new Date().toISOString()},'return=representation');

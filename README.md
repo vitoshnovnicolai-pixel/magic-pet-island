@@ -1,5 +1,9 @@
-# Magic Pet Island v0.1.0
+# Magic Pet Island v0.2.0
 Мобильная Telegram Mini App на русском языке. Самостоятельный проект, не связан с Last Shelter 2077.
+
+ 
+## Что нового в v0.2.0
+Восемь питомцев, анимация, отключаемые звуки, ферма с тремя культурами, три ежедневных задания (обновление 00:00 UTC), три уровня острова. Существующие облачные сохранения версии 1 расширяются при чтении, затем сохраняют новые поля при первом действии. Монеты, XP, питомцы и ревизии не сбрасываются. Для действующего проекта обновите Edge Function и GitHub Pages; SQL-миграция повторно не требуется. Для локального демо явно задайте пустой apiUrl в docs/config.js.
 
 ## 1. Быстрый запуск на Windows без Telegram и Supabase
 1. Распакуйте архив, например в C:\MagicPetIsland.
@@ -18,12 +22,12 @@ python -m http.server 8080 --directory docs
 
 ## 2. Публикация фронтенда в GitHub Pages
 Создайте НОВЫЙ репозиторий magic-pet-island на https://github.com/new. Не используйте last-shelter-2077. Если хотите бесплатный GitHub Pages, выберите публичный репозиторий; не размещайте секреты.
-Загрузите содержимое папки архива (docs/, supabase/, tests/, package.json, README.md и .gitignore) в корень репозитория, а не сам ZIP и не дополнительную папку MagicPetIsland-v0.1.0.
+Загрузите содержимое папки архива (docs/, supabase/, tests/, package.json, README.md и .gitignore) в корень репозитория, а не сам ZIP и не дополнительную папку MagicPetIsland-v0.2.0.
 Удобно через Git CLI (пустой репозиторий):
 ```powershell
 git init -b main
 git add .
-git commit -m "Magic Pet Island v0.1.0"
+git commit -m "Magic Pet Island v0.2.0"
 git remote add origin https://github.com/ВАШ_ЛОГИН/magic-pet-island.git
 git push -u origin main
 ```
@@ -96,7 +100,7 @@ Node.js 24+:
 ```powershell
 npm test
 ```
-Результат при упаковке: 16 из 16 успешно. Проверены экономика, уровни, валидация, аутентификация, API с имитацией REST и интерфейсная логика с имитацией DOM.
+Результат при упаковке: 23 из 23 успешно. Проверены экономика, уровни, валидация, аутентификация, API с имитацией REST и интерфейсная логика с имитацией DOM.
 Реальный браузерный тест включён, но в среде сборки Chromium не стартовал (нет исполняемого файла). На Windows:
 ```powershell
 npm install --no-save playwright
