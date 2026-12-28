@@ -1,7 +1,10 @@
-# Magic Pet Island v0.9.0
+# Magic Pet Island v1.0.0
 Мобильная Telegram Mini App на русском языке. Самостоятельный проект, не связан с Last Shelter 2077.
 
 План следующих этапов: [ROADMAP.md](ROADMAP.md).
+
+## Что нового в v1.0.0
+После успешной рыбалки или завершённого похода сервер может выдать одну из трёх редких находок с общим шансом 18%. Предметы и их происхождение сохраняются в инвентаре; уникальный ID и случайный выбор в облачной игре создаёт сервер. Старые сейвы автоматически получают пустой список находок, SQL-миграция не требуется. Рынок и платежи Stars не включены.
 
  
 ## Что нового в v0.9.0
@@ -54,12 +57,12 @@ python -m http.server 8080 --directory docs
 
 ## 2. Публикация фронтенда в GitHub Pages
 Создайте НОВЫЙ репозиторий magic-pet-island на https://github.com/new. Не используйте last-shelter-2077. Если хотите бесплатный GitHub Pages, выберите публичный репозиторий; не размещайте секреты.
-Загрузите содержимое папки архива (docs/, supabase/, tests/, package.json, README.md и .gitignore) в корень репозитория, а не сам ZIP и не дополнительную папку MagicPetIsland-v0.7.0.
+Загрузите содержимое папки архива (docs/, supabase/, tests/, package.json, README.md, ROADMAP.md и .gitignore) в корень репозитория, а не сам ZIP и не дополнительную папку.
 Удобно через Git CLI (пустой репозиторий):
 ```powershell
 git init -b main
 git add .
-git commit -m "Magic Pet Island v0.7.0"
+git commit -m "Magic Pet Island v1.0.0"
 git remote add origin https://github.com/ВАШ_ЛОГИН/magic-pet-island.git
 git push -u origin main
 ```
@@ -132,7 +135,7 @@ Node.js 24+:
 ```powershell
 npm test
 ```
-Результат при упаковке: 48 из 48 успешно. Проверены экономика, уровни, валидация, аутентификация, API с имитацией REST и интерфейсная логика с имитацией DOM.
+Результат v1.0.0: 56 из 56 успешно. Проверены экономика, сохранения, редкие находки, валидация, аутентификация, API с имитацией REST и интерфейсная логика с имитацией DOM.
 Реальный браузерный тест включён, но в среде сборки Chromium не стартовал (нет исполняемого файла). На Windows:
 ```powershell
 npm install --no-save playwright
