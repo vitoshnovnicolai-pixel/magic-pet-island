@@ -34,7 +34,7 @@ test('time and weather use deterministic UTC phases; corrupt world rejected',()=
 test('world controls and motion accessibility present in HTML/CSS',()=>{
  const h=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8'),c=readFileSync(new URL('../docs/style.css',import.meta.url),'utf8');
  for(const id of ['scene','hero-mover','weather-layer','weather-label','house-card','area-list','game-card','match-card','music'])assert.equal((h.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
- assert.match(c,/@keyframes houseAlive/);assert.match(c,/@keyframes houseUpgrade/);assert.match(c,/\.house-art\{position:absolute;left:/);assert.match(c,/@keyframes petWander/);assert.match(c,/@keyframes rainfall/);assert.match(c,/prefers-reduced-motion:reduce/);
+ assert.match(c,/scene-upgrade-l1/);assert.match(c,/scene-upgrade-l2/);assert.match(c,/transition:opacity 1s/);assert.match(c,/@keyframes petWander/);assert.match(c,/@keyframes rainfall/);assert.match(c,/prefers-reduced-motion:reduce/);
 });
 
 test('matching cube board saves moves, clears misses, pays exact reward once and resets daily',()=>{
@@ -43,6 +43,6 @@ test('matching cube board saves moves, clears misses, pays exact reward once and
  for(let round=0;round<MATCH_LIMIT;round++){if(round>0)s=a(s,'match_start');for(let id=0;id<MATCH_SYMBOLS.length;id++){const pair=[];s.world.match.round.board.forEach((v,i)=>{if(v===id&&!s.world.match.round.matched.includes(i))pair.push(i)});if(pair.length===2){s=a(s,'match_flip',{tile:pair[0]});s=a(s,'match_flip',{tile:pair[1]});}}assert.equal(s.world.match.round,null);assert.equal(s.world.match.wins,round+1);}assert.equal(s.coins,100+MATCH_LIMIT*MATCH_REWARD);assert.throws(()=>a(s,'match_start'));const next=normalize(s,t+86400000);assert.equal(next.world.match.wins,0);assert.equal(next.coins,s.coins);assert.equal(MATCH_LIMIT,3);
 });
 
-test('house levels replace the right-side icon with an animated drawing over the island cottage',()=>{
- const app=readFileSync(new URL('../docs/app.mjs',import.meta.url),'utf8'),html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8');assert.match(app,/house\.innerHTML=houseIllustration\(w\.house\)/);assert.match(app,/Домик вырос и стал уютнее/);assert.match(app,/house-upgrading/);assert.match(html,/id="house-art"/);assert.match(html,/style\.css\?v=071/);
+test('house upgrades crossfade complete island backgrounds and remove the standalone house overlay',()=>{
+ const app=readFileSync(new URL('../docs/app.mjs',import.meta.url),'utf8'),html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../docs/style.css',import.meta.url),'utf8');assert.match(app,/data-house-level/);assert.doesNotMatch(app,/houseIllustration|house-upgrading/);assert.match(app,/Остров преобразился/);assert.doesNotMatch(html,/house-art/);for(const id of ['scene-upgrade-l1','scene-upgrade-l2'])assert.match(html,new RegExp('class=\"scene-upgrade-bg '+id+'\"'));for(const name of ['island-house-lv1.webp','island-house-lv2.webp']){const path=new URL('../docs/assets/'+name,import.meta.url);assert.ok(existsSync(path),name);assert.equal(readFileSync(path).subarray(8,12).toString(),'WEBP');assert.match(css,new RegExp(name));}assert.match(css,/prefers-reduced-motion:reduce/);assert.match(html,/style\.css\?v=072/);
 });
