@@ -1,4 +1,4 @@
-export const VERSION='0.9.0';
+export const VERSION='1.0.0';
 export const PETS=[
  {id:'fox',name:'Луми',kind:'Лисёнок-листик',emoji:'🦊',cost:0,color:'#fce3bb',trait:'Любит тёплые солнечные лучи'},
  {id:'dragon',name:'Нуби',kind:'Облачный дракон',emoji:'🐲',cost:60,color:'#d4e9ff',trait:'Собирает облака в кармашки'},
@@ -56,6 +56,12 @@ export const HOUSE_COSTS=[75,150],REST_COOLDOWN=60000,PLAY_REWARD=15,PLAY_LIMIT=
 export const SYMBOLS=['🍃','⭐','🌸','💧'];
 export const MATCH_SYMBOLS=['🌈','🫐','🍀','⭐','🍓','🐚','🌙','💎'],MATCH_LIMIT=3,MATCH_REWARD=25,MATCH_TILES=16;
 export const FISH_TYPES=[{id:'minnow',label:'Серебряная рыбка',icon:'🐟',reward:12,xp:3},{id:'koi',label:'Золотой карп',icon:'🐠',reward:20,xp:5},{id:'starfish',label:'Морская звезда',icon:'⭐',reward:30,xp:8}],FISH_LIMIT=5,FISH_BITE_DELAY=4000,FISH_WINDOW=7000;
+export const RARE_DROP_CHANCE=.18;
+export const RARE_FINDS=[
+ {id:'moon-pearl',name:'Лунная жемчужина',icon:'🌙',rarity:'Редкая'},
+ {id:'cloud-feather',name:'Пёрышко облачного грифона',icon:'🪶',rarity:'Редкая'},
+ {id:'waterfall-shell',name:'Раковина водопада',icon:'🐚',rarity:'Редкая'}
+];
 export const fishBiteRemaining=(round,now=Date.now())=>round?Math.max(0,round.biteAt-now):0;
 export const fishWindowRemaining=(round,now=Date.now())=>round?Math.max(0,round.expiresAt-now):0;
 export const houseCost=s=>HOUSE_COSTS[s.world.house]??null;
@@ -132,13 +138,14 @@ export const EGG_TIME=60000;
 export const petStage=p=>p.xp>=150?3:p.xp>=50?2:1;
 export const stageName=p=>['Малыш','Юный друг','Волшебный друг'][petStage(p)-1];
 export const eggRemaining=(egg,now=Date.now())=>egg?Math.max(0,egg.readyAt-now):0;
-const blankExtras=()=>({egg:null,items:[],equipped:{},decor:null});
+const blankExtras=()=>({egg:null,items:[],equipped:{},decor:null,finds:[]});
 function validExtras(s){
  if(!Object.hasOwn(s,'extras'))return true;
  const e=s.extras;
  if(!e||!Array.isArray(e.items)||new Set(e.items).size!==e.items.length||!e.items.every(id=>ITEMS.some(x=>x.id===id)||CRAFTED_ITEMS.some(x=>x.id===id)))return false;
  if(e.egg!==null&&(!e.egg||!PETS.some(p=>p.id===e.egg.petId&&p.cost>0)||Object.hasOwn(s.pets,e.egg.petId)||!int(e.egg.readyAt)))return false;
  if(!e.equipped||typeof e.equipped!=='object'||Array.isArray(e.equipped)||!Object.entries(e.equipped).every(([pet,id])=>Object.hasOwn(s.pets,pet)&&e.items.includes(id)&&ITEMS.some(i=>i.id===id&&i.type==='wear')))return false;
+ if(Object.hasOwn(e,'finds')&&(!Array.isArray(e.finds)||e.finds.length>1000||new Set(e.finds.map(x=>x?.instanceId)).size!==e.finds.length||!e.finds.every(x=>x&&typeof x==='object'&&RARE_FINDS.some(i=>i.id===x.itemId)&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x.instanceId)&&['adventure','fishing'].includes(x.source)&&int(x.obtainedAt))))return false;
  return e.decor===null||e.items.includes(e.decor)&&(ITEMS.some(i=>i.id===e.decor&&i.type==='decor')||CRAFTED_ITEMS.some(i=>i.id===e.decor));
 }
 export const FEED_COST=10,GATHER_REWARD=20,GATHER_COOLDOWN=30000;
@@ -165,6 +172,7 @@ export function normalize(s,now=Date.now()){
  const t=structuredClone(s);
  if(!Object.hasOwn(t,'islandLevel')){t.islandLevel=1;t.farm={food:0,plots:[null,null]};t.daily=blankDaily(now);}
  if(!Object.hasOwn(t,'extras'))t.extras=blankExtras();
+ if(!Object.hasOwn(t.extras,'finds'))t.extras.finds=[];
  if(!Object.hasOwn(t,'world'))t.world=blankWorld(now);
  if(!Object.hasOwn(t.world,'match'))t.world.match=blankMatch(now);
  if(!Object.hasOwn(t.world,'fishing'))t.world.fishing=blankFishing(now);
@@ -181,7 +189,14 @@ export function fullness(p,now=Date.now()){return Math.max(0,p.fullness-Math.flo
 export function remaining(s,now=Date.now()){return s.lastGather===0?0:Math.max(0,GATHER_COOLDOWN-(now-s.lastGather));}
 export function cropRemaining(plot,now=Date.now()){return plot?Math.max(0,plot.readyAt-now):0;}
 function progress(t,id){const q=QUESTS.find(q=>q.id===id);t.daily.counts[id]=Math.min(q.target,t.daily.counts[id]+1);}
-export function apply(s,a,now=Date.now()){
+function awardRareFind(s,source,now,options){
+ const roll=options?.rareRoll,instanceId=options?.instanceId;
+ if(!Number.isFinite(roll)||roll<0||roll>=RARE_DROP_CHANCE||typeof instanceId!=='string'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(instanceId))return null;
+ if(s.extras.finds.some(x=>x.instanceId===instanceId))return null;
+ const item=RARE_FINDS[Math.min(RARE_FINDS.length-1,Math.floor(roll/(RARE_DROP_CHANCE/RARE_FINDS.length)))];
+ s.extras.finds.push({instanceId,itemId:item.id,source,obtainedAt:now});return item;
+}
+export function apply(s,a,now=Date.now(),options={}){
  if(!a||typeof a.type!=='string')throw new Error('Неизвестное действие');
  const t=normalize(s,now),pet=PETS.find(p=>p.id===a.petId);
  if(a.type==='gather'){
@@ -285,7 +300,7 @@ export function apply(s,a,now=Date.now()){
   const f=t.world.fishing;if(f.casts>=FISH_LIMIT)throw new Error('Сегодня все забросы уже использованы');if(f.round&&now<=f.round.expiresAt)throw new Error('Поплавок уже в воде');
   const seed=Math.floor(now/1000)+t.revision*7,fish=FISH_TYPES[seed%FISH_TYPES.length];f.casts++;f.round={fishId:fish.id,biteAt:now+FISH_BITE_DELAY,expiresAt:now+FISH_BITE_DELAY+FISH_WINDOW};
  }else if(a.type==='fish_pull'){
-  const f=t.world.fishing,r=f.round;if(!r)throw new Error('Сначала забрось удочку');if(now<r.biteAt)throw new Error('Рыбка ещё не клюнула');if(now>r.expiresAt)throw new Error('Рыбка уплыла');const fish=FISH_TYPES.find(x=>x.id===r.fishId);f.catches++;f.round=null;t.coins+=fish.reward;t.pets[t.selected].xp+=fish.xp;
+  const f=t.world.fishing,r=f.round;if(!r)throw new Error('Сначала забрось удочку');if(now<r.biteAt)throw new Error('Рыбка ещё не клюнула');if(now>r.expiresAt)throw new Error('Рыбка уплыла');const fish=FISH_TYPES.find(x=>x.id===r.fishId);f.catches++;f.round=null;t.coins+=fish.reward;t.pets[t.selected].xp+=fish.xp;awardRareFind(t,'fishing',now,options);
  }else if(a.type==='care'){
   if(!pet||!Object.hasOwn(t.pets,pet.id)||!CARE_ACTIONS.some(c=>c.id===a.careId)||careRemaining(t,pet.id,now)>0)throw new Error('Забота пока недоступна');
   const points=bondOf(t,pet.id);
@@ -303,7 +318,7 @@ export function apply(s,a,now=Date.now()){
   const active=t.journey.trip;
   if(!active||tripRemaining(t,now)>0)throw new Error('Питомец ещё в пути');
   const trip=ADVENTURES.find(x=>x.id===active.id);
-  t.coins+=trip.coins;t.pets[active.petId].xp+=trip.xp;t.journey.materials[trip.material]=Math.min(999,t.journey.materials[trip.material]+1);t.journey.completed++;t.journey.trip=null;journeyProgress(t,'adventure');
+  t.coins+=trip.coins;t.pets[active.petId].xp+=trip.xp;t.journey.materials[trip.material]=Math.min(999,t.journey.materials[trip.material]+1);t.journey.completed++;t.journey.trip=null;journeyProgress(t,'adventure');awardRareFind(t,'adventure',now,options);
  }else if(a.type==='craft'){
   const recipe=RECIPES.find(x=>x.id===a.recipeId),item=CRAFTED_ITEMS.find(x=>x.id===a.recipeId);
   if(!recipe||!item||t.extras.items.includes(item.id))throw new Error('Рецепт уже использован или не найден');
