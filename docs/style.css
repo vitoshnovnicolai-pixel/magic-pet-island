@@ -161,9 +161,13 @@ nav button{min-width:0;font-size:10px}nav button span{font-size:20px}
 @media(prefers-reduced-motion:reduce){.crop-sprite,.crop-sparkle,.cube,.cube.matched,.match-done{animation:none!important;transition:none!important}}
 
 
-/* v0.7.2 — whole-island house upgrade scenes */
-.scene-upgrade-bg{position:absolute;inset:0;z-index:-1;pointer-events:none;background-position:center 47%;background-size:cover;background-repeat:no-repeat;opacity:0;transition:opacity 1s cubic-bezier(.2,.7,.25,1)}
+/* v0.8.0 — living island lighting and water */
+.scene-upgrade-bg{position:absolute;inset:0;z-index:-1;pointer-events:none;background-position:center 28%;background-size:cover;background-repeat:no-repeat;opacity:0;filter:none;transition:opacity 1s cubic-bezier(.2,.7,.25,1),filter 1.5s ease}
 .scene-upgrade-l1{background-image:url('./assets/island-house-lv1.webp')}
 .scene-upgrade-l2{background-image:url('./assets/island-house-lv2.webp')}
 .scene[data-area="home"][data-house-level="1"] .scene-upgrade-l1,.scene[data-area="home"][data-house-level="2"] .scene-upgrade-l2{opacity:1}
-@media(prefers-reduced-motion:reduce){.scene-upgrade-bg{transition:none!important}}
+.scene[data-period="dawn"] .scene-upgrade-bg{filter:sepia(.14) saturate(.9)}.scene[data-period="dusk"] .scene-upgrade-bg{filter:sepia(.2) saturate(.88) brightness(.83)}.scene[data-period="night"] .scene-upgrade-bg{filter:brightness(.58) saturate(.85) hue-rotate(15deg)}
+.scene-upgrade-bg::after{content:"";position:absolute;left:71%;top:30%;width:23%;height:25%;border-radius:50%;pointer-events:none;opacity:.22;background:radial-gradient(ellipse at 38% 50%,#f3ffff 0 2%,transparent 4% 18%,#abf7ff99 34%,transparent 70%);background-size:170% 100%;animation:waterGlint 5s ease-in-out infinite}
+@keyframes waterGlint{0%,100%{transform:translate(-3px,1px) scale(.96);background-position:0 50%;opacity:.18}50%{transform:translate(4px,-2px) scale(1.05);background-position:100% 50%;opacity:.38}}
+@media(max-width:350px){.scene-upgrade-bg{background-position:center 27%}.scene-upgrade-bg::after{left:70%;top:30%;width:25%}}
+@media(prefers-reduced-motion:reduce){.scene-upgrade-bg{transition:none!important}.scene-upgrade-bg::after{animation:none!important}}

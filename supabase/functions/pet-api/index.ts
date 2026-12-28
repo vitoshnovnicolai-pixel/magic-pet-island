@@ -26,15 +26,15 @@ Deno.serve(async req=>{
  let rows=await db(filter+'&select=state');
  if(!rows.length){await db('?on_conflict=telegram_id','POST',{telegram_id:id,state:fresh(),revision:0},'resolution=ignore-duplicates,return=minimal');rows=await db(filter+'&select=state');}
  const state=rows[0]?.state;if(!valid(state))throw new Error('bad data');
- if(!['0.2.0','0.3.0','0.4.0','0.5.0','0.5.1','0.6.0','0.7.0','0.7.1','0.7.2'].includes(action.clientVersion)&&Object.keys(state.pets).some(id=>['cat','axolotl','griffin'].includes(id)))return json({ok:false,error:'Обновление игры: закройте и снова откройте Mini App.'},409);
- if(!['0.3.0','0.4.0','0.5.0','0.5.1','0.6.0','0.7.0','0.7.1','0.7.2'].includes(action.clientVersion)&&['start_egg','hatch','buy_item','equip','unequip','place_decor','remove_decor'].includes(action.type))return json({ok:false,error:'Обновите игру.'},409);
+ if(!['0.2.0','0.3.0','0.4.0','0.5.0','0.5.1','0.6.0','0.7.0','0.7.1','0.7.2','0.8.0'].includes(action.clientVersion)&&Object.keys(state.pets).some(id=>['cat','axolotl','griffin'].includes(id)))return json({ok:false,error:'Обновление игры: закройте и снова откройте Mini App.'},409);
+ if(!['0.3.0','0.4.0','0.5.0','0.5.1','0.6.0','0.7.0','0.7.1','0.7.2','0.8.0'].includes(action.clientVersion)&&['start_egg','hatch','buy_item','equip','unequip','place_decor','remove_decor'].includes(action.type))return json({ok:false,error:'Обновите игру.'},409);
  const newPets=['unicorn','otter','salamander','deer'];
  const crafted=['petal-lantern','crystal-orb','pearl-fountain'];
- if(!['0.6.0','0.7.0','0.7.1','0.7.2'].includes(action.clientVersion)&&(state.extras?.items?.some(id=>crafted.includes(id))||crafted.includes(state.extras?.decor)))return json({ok:false,error:'Обновление игры: закройте и снова откройте Mini App.'},409);
- if(!['0.4.0','0.5.0','0.5.1','0.6.0','0.7.0','0.7.1','0.7.2'].includes(action.clientVersion)&&(Object.keys(state.pets).some(id=>newPets.includes(id))||newPets.includes(state.extras?.egg?.petId)||newPets.includes(action.petId)||['build_house','rest','open_area','visit_area','play_start','play_choose','match_start','match_flip','match_clear'].includes(action.type)))return json({ok:false,error:'Обновление игры: закройте и снова откройте Mini App.'},409);
- if(!['0.5.0','0.5.1','0.6.0','0.7.0','0.7.1','0.7.2'].includes(action.clientVersion)&&['care','adventure_start','adventure_claim','journey_claim','achievement_claim'].includes(action.type))return json({ok:false,error:'Обновите игру.'},409);
- if(action.type==='craft'&&action.clientVersion!=='0.6.0'&&!['0.7.0','0.7.1','0.7.2'].includes(action.clientVersion))return json({ok:false,error:'Обновите игру.'},409);
- if(['match_start','match_flip','match_clear'].includes(action.type)&&!['0.7.0','0.7.1','0.7.2'].includes(action.clientVersion))return json({ok:false,error:'Обновите игру.'},409);
+ if(!['0.6.0','0.7.0','0.7.1','0.7.2','0.8.0'].includes(action.clientVersion)&&(state.extras?.items?.some(id=>crafted.includes(id))||crafted.includes(state.extras?.decor)))return json({ok:false,error:'Обновление игры: закройте и снова откройте Mini App.'},409);
+ if(!['0.4.0','0.5.0','0.5.1','0.6.0','0.7.0','0.7.1','0.7.2','0.8.0'].includes(action.clientVersion)&&(Object.keys(state.pets).some(id=>newPets.includes(id))||newPets.includes(state.extras?.egg?.petId)||newPets.includes(action.petId)||['build_house','rest','open_area','visit_area','play_start','play_choose','match_start','match_flip','match_clear'].includes(action.type)))return json({ok:false,error:'Обновление игры: закройте и снова откройте Mini App.'},409);
+ if(!['0.5.0','0.5.1','0.6.0','0.7.0','0.7.1','0.7.2','0.8.0'].includes(action.clientVersion)&&['care','adventure_start','adventure_claim','journey_claim','achievement_claim'].includes(action.type))return json({ok:false,error:'Обновите игру.'},409);
+ if(action.type==='craft'&&action.clientVersion!=='0.6.0'&&!['0.7.0','0.7.1','0.7.2','0.8.0'].includes(action.clientVersion))return json({ok:false,error:'Обновите игру.'},409);
+ if(['match_start','match_flip','match_clear'].includes(action.type)&&!['0.7.0','0.7.1','0.7.2','0.8.0'].includes(action.clientVersion))return json({ok:false,error:'Обновите игру.'},409);
  if(action.type==='load')return json({ok:true,state:normalize(state)});
  if(action.expectedRevision!==state.revision)return json({ok:false,error:'Прогресс обновился. Повторите действие.'},409);
  let next;try{next=apply(state,action)}catch(e){return json({ok:false,error:e instanceof Error?e.message:'Действие недоступно'},400);}
