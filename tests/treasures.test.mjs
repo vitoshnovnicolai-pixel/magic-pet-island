@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh,normalize,apply,valid,RARE_FINDS,RARE_DROP_CHANCE,RARE_FARM_FIND_CHANCE} from '../docs/game.mjs';
+import {fresh,normalize,apply,valid,RARE_FINDS,RARE_DROP_CHANCE,RARE_FARM_FIND_CHANCE,WEEKLY_FIND_GOAL,weekKey,QUESTS} from '../docs/game.mjs';
 
 const t=Date.parse('2026-12-29T12:00:00Z');
 const uuid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -42,3 +42,14 @@ test('farm harvest has a separate free 6% rare-find roll and stores farm as the 
  miss=apply(miss,{type:'harvest',plot:0},t,{rareRoll:RARE_FARM_FIND_CHANCE,instanceId:uuid(21),findChance:RARE_FARM_FIND_CHANCE});
  assert.equal(miss.extras.finds.length,0);assert.equal(miss.farm.food,2);
 });
+
+test('five claimed daily quests earn one guaranteed weekly rare find and reset on Monday UTC',()=>{
+ let s=fresh(t);assert.equal(s.journey.weekly.week,weekKey(t));
+ for(let i=0;i<WEEKLY_FIND_GOAL;i++){
+  const now=t+i*86400000;s=normalize(s,now);const q=QUESTS[i%QUESTS.length];s.daily.counts[q.id]=q.target;
+  s=apply(s,{type:'claim',questId:q.id},now,i===WEEKLY_FIND_GOAL-1?{rareRoll:.5,instanceId:uuid(30)}:{});
+ }
+ assert.equal(s.journey.weekly.claims,WEEKLY_FIND_GOAL);assert.equal(s.journey.weekly.rewardClaimed,true);assert.equal(s.extras.finds.length,1);assert.equal(s.extras.finds[0].source,'quest');assert.notEqual(s.extras.finds[0].instanceId,undefined);assert.equal(valid(s),true);
+ const monday=Date.parse('2027-01-04T00:00:00Z'),rolled=normalize(s,monday);assert.equal(rolled.journey.weekly.week,weekKey(monday));assert.equal(rolled.journey.weekly.claims,0);assert.equal(rolled.journey.weekly.rewardClaimed,false);assert.equal(rolled.extras.finds.length,1);
+});
+test('legacy journey save gains weekly chest without losing progress',()=>{const s=fresh(t);delete s.journey.weekly;s.journey.completed=3;const migrated=normalize(s,t);assert.equal(migrated.journey.completed,3);assert.equal(migrated.journey.weekly.claims,0);assert.equal(migrated.journey.weekly.week,weekKey(t));});
