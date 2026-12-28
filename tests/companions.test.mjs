@@ -5,7 +5,7 @@ const t=Date.parse('2026-12-28T15:00:00Z'), act=(s,type,extra={},now=t)=>apply(s
 test('v0.2 save migration preserves all fields and revision, including crops and quest history',()=>{
  let old=act(fresh(t),'plant',{plot:0,cropId:'apple'});delete old.extras;delete old.world;delete old.journey;
  const snapshot=structuredClone(old),s=normalize(old,t);
- for(const k in old)assert.deepEqual(s[k],old[k]);assert.deepEqual(old,snapshot);assert.deepEqual(s.extras,{egg:null,items:[],equipped:{},decor:null});
+ for(const k in old)assert.deepEqual(s[k],old[k]);assert.deepEqual(old,snapshot);assert.deepEqual(s.extras,{egg:null,items:[],equipped:{},decor:null,finds:[]});
 });
 test('egg reserves known pet, charges once, cannot hatch early or unlock twice',()=>{
  let s=act(fresh(t),'start_egg',{petId:'dragon'});assert.equal(s.coins,40);assert.equal(s.extras.egg.petId,'dragon');assert.equal(s.extras.egg.readyAt,t+EGG_TIME);
@@ -34,5 +34,9 @@ test('reject corrupt extras and all real-payment actions',()=>{
 test('HTML binds all new controls and cache version; animation reduced-motion fallback exists',async()=>{
  const {readFileSync}=await import('node:fs');const html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../docs/style.css',import.meta.url),'utf8');
  for(const id of ['egg-nest','album','inventory','item-shop','pet-particles','pet-play','pet-pet','hero-pet'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
- assert.match(html,/app\.mjs\?v=090/);assert.match(html,/style\.css\?v=090/);assert.match(css,/prefers-reduced-motion:reduce/);for(const anim of ['breathe','wiggle','twirl','evolve','burst','eggRock','butterfly'])assert.match(css,new RegExp('@keyframes '+anim));
+ assert.match(html,/app\.mjs\?v=100/);assert.match(html,/style\.css\?v=100/);assert.match(css,/prefers-reduced-motion:reduce/);for(const anim of ['breathe','wiggle','twirl','evolve','burst','eggRock','butterfly'])assert.match(css,new RegExp('@keyframes '+anim));
+});
+test('rare finds are shown with disclosed chance and source in inventory',async()=>{
+ const {readFileSync}=await import('node:fs');const app=readFileSync(new URL('../docs/app.mjs',import.meta.url),'utf8'),css=readFileSync(new URL('../docs/style.css',import.meta.url),'utf8');
+ assert.match(app,/Редкие находки/);assert.match(app,/RARE_DROP_CHANCE/);assert.match(app,/f\.source==='fishing'/);assert.match(css,/\.rare-finds/);assert.match(css,/\.rare-row/);
 });
