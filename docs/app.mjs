@@ -1,12 +1,12 @@
-import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS,MATCH_SYMBOLS,MATCH_LIMIT,MATCH_REWARD,FISH_TYPES,FISH_LIMIT,fishBiteRemaining,fishWindowRemaining,RARE_FINDS,RARE_DROP_CHANCE} from './game.mjs?v=110';
-import {translateText,initialLocale} from './i18n.mjs?v=110';
+import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS,MATCH_SYMBOLS,MATCH_LIMIT,MATCH_REWARD,FISH_TYPES,FISH_LIMIT,fishBiteRemaining,fishWindowRemaining,RARE_FINDS,RARE_DROP_CHANCE} from './game.mjs?v=120';
+import {translateText,initialLocale} from './i18n.mjs?v=120';
 const $=id=>document.getElementById(id);
 const tg=window.Telegram?.WebApp;
 try{tg?.ready();tg?.expand()}catch{}
 const apiUrl=window.MAGIC_PET_CONFIG?.apiUrl?.trim()||'';
 const cloud=Boolean(apiUrl), storageKey='magic-pet-island:v1:local',soundKey='magic-pet-island:sound',localeKey='magic-pet-island:language';
 let locale='ru';try{locale=initialLocale({saved:localStorage.getItem(localeKey),telegramCode:tg?.initDataUnsafe?.user?.language_code,browserCode:navigator.language});}catch{locale=initialLocale({telegramCode:tg?.initDataUnsafe?.user?.language_code,browserCode:navigator.language});}
-let state=null,busy=false,tab='island',toastTimer,bubbleTimer,animationTimer,mismatchTimer=0,soundOn=false,ctx;
+let state=null,busy=false,tab='island',toastTimer,bubbleTimer,animationTimer,mismatchTimer=0,soundOn=false,ctx,marketListings=[];
 const rawTextNodes=new WeakMap(),rawAttributes=new WeakMap();
 function localize(root=document.body){
  const walk=node=>{
@@ -47,13 +47,14 @@ function animate(kind='happy'){
 function interact(kind){if(!state)return;audioReady();animate(kind);bubble(kind==='wiggle'?'Как приятно! ♥':kind==='twirl'?'Ура, играем! ✨':'Привет! ♥');fx('tap');}
 function localRead(){const saved=localStorage.getItem(storageKey);if(!saved)return fresh();try{const s=JSON.parse(saved);if(valid(s))return normalize(s);}catch{}throw new Error('Сохранение повреждено. Не удаляйте данные сайта; обратитесь в поддержку.');}
 function localWrite(s){localStorage.setItem(storageKey,JSON.stringify(s));}
-async function request(action){
+async function requestData(action){
  if(!tg?.initData)throw new Error('Облачный режим доступен только после запуска из Telegram.');
  const res=await fetch(apiUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,action:{...action,clientVersion:VERSION}}),signal:AbortSignal.timeout(15000)});
  let data;try{data=await res.json()}catch{throw new Error('Сервер недоступен ('+res.status+'). Проверьте URL функции.')}
  if(!res.ok||!data.ok)throw new Error(data.error||'Ошибка сервера ('+res.status+')');
- if(!valid(data.state))throw new Error('Некорректный ответ сервера');return normalize(data.state);
+ if(!valid(data.state))throw new Error('Некорректный ответ сервера');return data;
 }
+async function request(action){return normalize((await requestData(action)).state);}
 const icons=Object.fromEntries(PETS.map(p=>[p.id,'./assets/'+p.id+'.webp']));
 function art(p){const owned=state?.pets[p.id],stage=owned?petStage(owned):1;const src=stage>1?'./assets/'+p.id+'-stage'+stage+'.webp':icons[p.id];return '<img class="pet-art" src="'+src+'" alt="'+p.kind+'" draggable="false">'}
 function portrait(p){return '<div class="portrait" style="background:'+p.color+'">'+art(p)+'</div>'}
@@ -96,6 +97,8 @@ function renderExtras(){
  }).join(''):'<p>Пока пусто. Украшения можно купить за монеты ниже.</p>';
  const finds=e.finds||[];
  $('inventory').innerHTML=ownedItems+'<div class="rare-finds"><h3>Редкие находки <span>'+finds.length+'</span></h3><p>Ищи в походах и на рыбалке. Шанс находки — '+Math.round(RARE_DROP_CHANCE*100)+'% за успешный поход или улов.</p>'+(finds.length?finds.map(f=>{const i=RARE_FINDS.find(x=>x.id===f.itemId);return '<div class="inventory-row rare-row"><span>'+i.icon+'</span><strong>'+i.name+'</strong><small>'+i.rarity+' · '+(f.source==='fishing'?'рыбалка':'поход')+'</small></div>';}).join(''):'<small>Пока ничего не найдено. Сокровища ждут! ✨</small>')+'</div>';
+ $('market-owned').innerHTML=cloud?(finds.length?finds.map(f=>{const i=RARE_FINDS.find(x=>x.id===f.itemId);return '<div class="inventory-row rare-row"><span>'+i.icon+'</span><strong>'+i.name+'</strong><button class="secondary" data-market-list="'+f.instanceId+'" '+disabled(busy)+'>Выставить</button></div>';}).join(''):'<small>Редких находок пока нет. Найди предмет в походе или на рыбалке.</small>'):'<small>Объявления доступны в облачной игре, открытой из Telegram.</small>';
+ $('market-board').innerHTML=marketListings.length?marketListings.map(x=>{const i=RARE_FINDS.find(y=>y.id===x.itemId);return '<div class="inventory-row rare-row"><span>'+i.icon+'</span><strong>'+i.name+'</strong><small>✦ '+x.priceStars+' Stars'+(x.isMine?' · Моё объявление':'')+'</small>'+(x.isMine?'<button class="secondary" data-market-cancel="'+x.id+'" '+disabled(busy)+'>Снять</button>':'<button class="secondary" disabled>Покупка скоро</button>')+'</div>';}).join(''):'<small>Пока нет объявлений.</small>';
  $('item-shop').innerHTML=ITEMS.map(i=>'<article class="item"><span>'+i.icon+'</span><strong>'+i.name+'</strong><small>'+(i.type==='wear'?'Аксессуар':'Для острова')+'</small><button class="secondary" data-act="buy_item" data-item="'+i.id+'" '+disabled(busy||e.items.includes(i.id)||state.coins<i.cost)+'>'+(e.items.includes(i.id)?'✓ В инвентаре':'✦ '+i.cost)+'</button></article>').join('');
 }
 function renderWorld(){
@@ -199,6 +202,24 @@ async function action(type,petId,extra={}){
  }catch(e){showToast(e.message||'Не удалось выполнить действие');if(cloud){try{state=await request({type:'load'})}catch{}}}
  finally{busy=false;render();}
 }
+async function marketAction(type,extra={}){
+ if(busy||!state)return;busy=true;render();
+ try{
+  if(type==='market_browse'){
+   const data=await requestData({type});state=normalize(data.state);marketListings=data.listings||[];
+  }else{
+   const data=await requestData({type,...extra,expectedRevision:state.revision});state=normalize(data.state);
+   const browse=await requestData({type:'market_browse'});state=normalize(browse.state);marketListings=browse.listings||[];
+   showToast(type==='market_list'?'Объявление опубликовано. Покупки Stars пока закрыты.':'Объявление снято, предмет возвращён в инвентарь.');
+  }
+ }catch(e){showToast(e.message||'Не удалось выполнить действие');}
+ finally{busy=false;render();}
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.marketList){const price=Number($('market-price')?.value);if(!Number.isSafeInteger(price)||price<1||price>100000){showToast('Укажи целую цену от 1 до 100000 Stars.');return;}marketAction('market_list',{instanceId:b.dataset.marketList,priceStars:price});}
+ else if(b.dataset.marketCancel)marketAction('market_cancel',{listingId:b.dataset.marketCancel});
+});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.closest('.scene'))movePet(e);return;}if(b.disabled)return;if(b.id==='music')toggleMusic();else if(b.id==='sound'){soundOn=!soundOn;try{localStorage.setItem(soundKey,soundOn?'on':'off')}catch{}soundUI();audioReady();fx('tap');}else if(b.id==='hero-pet')interact('happy');else if(b.id==='pet-play')interact('twirl');else if(b.id==='pet-pet')interact('wiggle');else if(b.dataset.tab)switchTab(b.dataset.tab);else if(b.dataset.act)action(b.dataset.act,b.dataset.pet,{...(b.dataset.plot!==undefined?{plot:Number(b.dataset.plot)}:{}),cropId:b.dataset.crop,tile:b.dataset.tile===undefined?undefined:Number(b.dataset.tile),questId:b.dataset.quest,itemId:b.dataset.item,areaId:b.dataset.area,careId:b.dataset.care,adventureId:b.dataset.adventure,achievementId:b.dataset.achievement,recipeId:b.dataset.recipe,...(b.dataset.choice!==undefined?{choice:Number(b.dataset.choice)}:{})});else if(b.id==='gather')action('gather');else if(b.id==='retry')start();});
 document.addEventListener('change',e=>{if(e.target?.id!=='language')return;locale=e.target.value==='en'?'en':'ru';try{localStorage.setItem(localeKey,locale)}catch{}render();localize();});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.closest('.scene'))movePet(e);return;}if(b.disabled)return;if(b.id==='music')toggleMusic();else if(b.id==='sound'){soundOn=!soundOn;try{localStorage.setItem(soundKey,soundOn?'on':'off')}catch{}soundUI();audioReady();fx('tap');}else if(b.id==='hero-pet')interact('happy');else if(b.id==='pet-play')interact('twirl');else if(b.id==='pet-pet')interact('wiggle');else if(b.dataset.tab)switchTab(b.dataset.tab);else if(b.dataset.act)action(b.dataset.act,b.dataset.pet,{...(b.dataset.plot!==undefined?{plot:Number(b.dataset.plot)}:{}),cropId:b.dataset.crop,tile:b.dataset.tile===undefined?undefined:Number(b.dataset.tile),questId:b.dataset.quest,itemId:b.dataset.item,areaId:b.dataset.area,careId:b.dataset.care,adventureId:b.dataset.adventure,achievementId:b.dataset.achievement,recipeId:b.dataset.recipe,...(b.dataset.choice!==undefined?{choice:Number(b.dataset.choice)}:{})});else if(b.id==='gather')action('gather');else if(b.id==='retry')start();});
@@ -207,7 +228,7 @@ const bg=new Image();bg.onload=()=>document.querySelector('.scene').classList.ad
 async function start(){
  $('loading').hidden=false;$('loading').innerHTML='<span>✦</span> Загружаем остров…';
  try{
- if(cloud){state=await request({type:'load'});$('mode').textContent='Облачное сохранение · v'+VERSION;}
+ if(cloud){state=await request({type:'load'});$('mode').textContent='Облачное сохранение · v'+VERSION;try{const m=await requestData({type:'market_browse'});marketListings=m.listings||[];}catch{marketListings=[];}}
  else{state=localRead();localWrite(state);$('mode').textContent='Локальная демо · v'+VERSION;}
  soundUI();musicUI();render();$('loading').hidden=true;$('main').setAttribute('aria-busy','false');
  }catch(e){$('loading').innerHTML='<span>✦</span><strong>Не удалось открыть остров</strong><p id="load-error"></p><button id="retry" class="primary">Повторить</button>';$('load-error').textContent=e.message||'Проверьте подключение';}
