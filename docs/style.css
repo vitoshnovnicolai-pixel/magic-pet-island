@@ -181,3 +181,6 @@ nav button{min-width:0;font-size:10px}nav button span{font-size:20px}
 
 /* v1.2.0 — marketplace listings only; Stars checkout is intentionally closed. */
 .market-card h3{margin:15px 0 7px;font-size:13px;color:#496b58}.market-card>p{font-size:12px;line-height:1.45;color:var(--muted)}.market-price{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;margin:12px 0;border-radius:13px;background:#fff8df;border:1px solid #eee0b3;font-size:12px;font-weight:750}.market-price input{width:82px;padding:7px;border:1px solid #d5dfcc;border-radius:9px;background:#fff;color:var(--ink);font:inherit;text-align:center}.market-card .inventory-row{margin-top:7px}.market-card .inventory-row strong{font-size:11px}
+
+/* v1.4.0 — weekly free treasure goal. */
+.weekly-card{background:linear-gradient(135deg,#fff8df,#f5edff);border-color:#e8dbb8}.weekly-head{display:flex;align-items:center;gap:10px}.weekly-head>span{font-size:27px}.weekly-head>div{flex:1}.weekly-head h2{margin:0}.weekly-head small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.weekly-head>strong{font-size:12px;color:#795f9b}.weekly-card .bar{margin:12px 0 7px}.weekly-card .bar i{background:linear-gradient(90deg,#8f79d2,#e3ae54)}.weekly-card p{font-size:11px;color:var(--muted);margin:7px 0 0}
