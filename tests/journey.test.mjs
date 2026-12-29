@@ -39,6 +39,7 @@ test('adventure, care and achievement interface static controls, motion accessib
 });
 test('all three original adventure card illustrations are present and valid WebP',()=>{
  for(const a of ADVENTURES){const path=new URL('../docs/assets/adventure-'+a.id+'.webp',import.meta.url);assert.ok(existsSync(path));assert.equal(readFileSync(path).subarray(8,12).toString(),'WEBP');}
+ const app=readFileSync(new URL('../docs/app.mjs',import.meta.url),'utf8');assert.match(app,/game\.mjs\?v=140/);assert.match(app,/i18n\.mjs\?v=140/);
 });
 
 test('craft consumes exact trip materials once and persists crafted decor',()=>{
