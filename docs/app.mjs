@@ -1,12 +1,12 @@
-import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS,MATCH_SYMBOLS,MATCH_LIMIT,MATCH_REWARD,FISH_TYPES,FISH_LIMIT,fishBiteRemaining,fishWindowRemaining,RARE_FINDS,RARE_DROP_CHANCE,RARE_FARM_FIND_CHANCE,WEEKLY_FIND_GOAL} from './game.mjs?v=140';
-import {translateText,initialLocale} from './i18n.mjs?v=140';
+import {VERSION,PETS,CROPS,QUESTS,FEED_COST,fresh,valid,normalize,apply,level,fullness,remaining,cropRemaining,upgradeCost,gatherReward,dayKey,ITEMS,petStage,stageName,eggRemaining,AREAS,houseCost,restRemaining,skyAt,SYMBOLS,PLAY_LIMIT,PLAY_REWARD,ADVENTURES,CARE_ACTIONS,CARE_POINTS,bondOf,careRemaining,tripRemaining,JOURNEY_QUESTS,ACHIEVEMENTS,MATERIALS,RECIPES,CRAFTED_ITEMS,MATCH_SYMBOLS,MATCH_LIMIT,MATCH_REWARD,FISH_TYPES,FISH_LIMIT,fishBiteRemaining,fishWindowRemaining,RARE_FINDS,RARE_DROP_CHANCE,RARE_FARM_FIND_CHANCE,WEEKLY_FIND_GOAL} from './game.mjs?v=150';
+import {translateText,initialLocale} from './i18n.mjs?v=150';
 const $=id=>document.getElementById(id);
 const tg=window.Telegram?.WebApp;
 try{tg?.ready();tg?.expand()}catch{}
 const apiUrl=window.MAGIC_PET_CONFIG?.apiUrl?.trim()||'';
 const cloud=Boolean(apiUrl), storageKey='magic-pet-island:v1:local',soundKey='magic-pet-island:sound',localeKey='magic-pet-island:language';
 let locale='ru';try{locale=initialLocale({saved:localStorage.getItem(localeKey),telegramCode:tg?.initDataUnsafe?.user?.language_code,browserCode:navigator.language});}catch{locale=initialLocale({telegramCode:tg?.initDataUnsafe?.user?.language_code,browserCode:navigator.language});}
-let state=null,busy=false,tab='island',toastTimer,bubbleTimer,animationTimer,mismatchTimer=0,soundOn=false,ctx,marketListings=[];
+let state=null,busy=false,tab='island',toastTimer,bubbleTimer,animationTimer,mismatchTimer=0,soundOn=false,ctx,marketListings=[],referralData=null,referralLoading=false;
 const rawTextNodes=new WeakMap(),rawAttributes=new WeakMap();
 function localize(root=document.body){
  const walk=node=>{
@@ -60,7 +60,7 @@ function art(p){const owned=state?.pets[p.id],stage=owned?petStage(owned):1;cons
 function portrait(p){return '<div class="portrait" style="background:'+p.color+'">'+art(p)+'</div>'}
 const disabled=b=>b?'disabled':'';
 function render(){
- if(!state)return;
+ if(!state)return;renderReferrals();
  $('coins').textContent=state.coins.toLocaleString('ru-RU');
  const p=PETS.find(p=>p.id===state.selected),own=state.pets[p.id],f=fullness(own),xp=own.xp%50;
  $('petcount').textContent=Object.keys(state.pets).length+' из '+PETS.length+' друзей';
@@ -169,7 +169,27 @@ function tick(){
  const rest=$('rest');if(rest){const t=Math.ceil(restRemaining(state)/1000);rest.disabled=busy||fullness(state.pets[state.selected])===100||t>0;rest.textContent=t?'Отдых через '+t+' сек.':'Отдохнуть';}
  tickJourney();tickFishing();if(!busy&&(state.world.play.day!==dayKey()||state.world.fishing.day!==dayKey()||state.daily.day!==dayKey()||state.journey.daily.day!==dayKey())){state=normalize(state);renderWorld();renderQuests();renderJourney();}localize();
 }
-function switchTab(next){if(!['island','collection','farm','quests','adventures','shop'].includes(next))return;tab=next;document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==tab);document.querySelectorAll('nav button').forEach(el=>el.dataset.tab===tab?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current'));window.scrollTo(0,0);if(next==='shop'&&cloud&&!busy)marketAction('market_browse');}
+function renderReferrals(){
+ const root=$('referral-card');if(!root)return;
+ if(!cloud){root.innerHTML='<div class="referral-intro"><span>🔗</span><div><h2>Пригласи друга на остров</h2><p>Сначала открой игру из Telegram, чтобы получить персональную ссылку.</p></div></div>';return;}
+ if(referralLoading){root.innerHTML='<div class="referral-empty">Загружаем друзей…</div>';return;}
+ if(!referralData){root.innerHTML='<div class="referral-intro"><span>🔗</span><div><h2>Пригласи друга на остров</h2><p>Поделись ссылкой, чтобы друг открыл игру в Telegram.</p></div></div><button id="referral-retry" class="primary" style="margin-top:14px">Получить ссылку</button>';return;}
+ const link='https://t.me/MagicPetIslandGameBot?startapp='+encodeURIComponent('ref_'+referralData.code),rows=referralData.referrals||[];
+ const list=rows.length?'<div class="referral-list">'+rows.map((r,i)=>'<div class="referral-row"><span>🐾</span><div><strong>Приглашённый игрок '+(i+1)+'</strong><small>Присоединился · '+new Date(r.createdAt).toLocaleDateString(locale==='en'?'en-US':'ru-RU',{day:'numeric',month:'short'})+'</small></div></div>').join('')+'</div>':'<div class="referral-empty">Пока никто не присоединился. Отправь ссылку другу!</div>';
+ root.innerHTML='<div class="referral-intro"><span>🐾</span><div><h2>Пригласи друга на остров</h2><p>Поделись ссылкой, чтобы друг открыл игру в Telegram.</p></div></div><div class="referral-link" id="referral-link">'+link+'</div><div class="referral-actions"><button id="referral-copy" class="secondary">📋 Скопировать</button><button id="referral-share" class="primary">✉️ Поделиться</button></div><div class="referral-count"><span>Приглашено друзей</span><strong>'+rows.length+'</strong></div>'+list;
+}
+async function loadReferrals(force=false){
+ if(!cloud){renderReferrals();return;}if(referralLoading||(!force&&referralData))return;
+ referralLoading=true;renderReferrals();try{const data=await requestData({type:'referral_get'});state=normalize(data.state);referralData=data.referral;}
+ catch(e){referralData=null;showToast(e.message||'Не удалось получить ссылку. Попробуй ещё раз.');}
+ finally{referralLoading=false;render();}
+}
+async function shareReferral(){
+ if(!referralData)return;const url='https://t.me/MagicPetIslandGameBot?startapp='+encodeURIComponent('ref_'+referralData.code),shareUrl='https://t.me/share/url?url='+encodeURIComponent(url)+'&text='+encodeURIComponent('Загляни на мой волшебный остров в Magic Pet Island!');
+ try{if(tg?.openTelegramLink)tg.openTelegramLink(shareUrl);else if(navigator.share)await navigator.share({title:'Magic Pet Island',text:'Загляни на мой волшебный остров в Magic Pet Island!',url});else await copyReferral();}catch(e){if(e?.name!=='AbortError')await copyReferral();}
+}
+async function copyReferral(){const el=$('referral-link');if(!el)return;try{await navigator.clipboard.writeText(el.textContent);showToast('Ссылка скопирована!');}catch{const selection=window.getSelection(),range=document.createRange();range.selectNodeContents(el);selection.removeAllRanges();selection.addRange(range);showToast('Выдели ссылку и скопируй её.');}}
+function switchTab(next){if(!['island','collection','farm','quests','adventures','shop','referrals'].includes(next))return;tab=next;document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==tab);document.querySelectorAll('nav button').forEach(el=>el.dataset.tab===tab?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current'));window.scrollTo(0,0);if(next==='shop'&&cloud&&!busy)marketAction('market_browse');if(next==='referrals')loadReferrals();}
 async function action(type,petId,extra={}){
  if(busy||!state)return;if(type==='discover'){switchTab('collection');return;}
  audioReady();busy=true;render();
@@ -221,9 +241,9 @@ document.addEventListener('click',e=>{
  if(b.dataset.marketList){const price=Number($('market-price')?.value);if(!Number.isSafeInteger(price)||price<1||price>100000){showToast('Укажи целую цену от 1 до 100000 Stars.');return;}marketAction('market_list',{instanceId:b.dataset.marketList,priceStars:price});}
  else if(b.dataset.marketCancel)marketAction('market_cancel',{listingId:b.dataset.marketCancel});
 });
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.closest('.scene'))movePet(e);return;}if(b.disabled)return;if(b.id==='music')toggleMusic();else if(b.id==='sound'){soundOn=!soundOn;try{localStorage.setItem(soundKey,soundOn?'on':'off')}catch{}soundUI();audioReady();fx('tap');}else if(b.id==='hero-pet')interact('happy');else if(b.id==='pet-play')interact('twirl');else if(b.id==='pet-pet')interact('wiggle');else if(b.dataset.tab)switchTab(b.dataset.tab);else if(b.dataset.act)action(b.dataset.act,b.dataset.pet,{...(b.dataset.plot!==undefined?{plot:Number(b.dataset.plot)}:{}),cropId:b.dataset.crop,tile:b.dataset.tile===undefined?undefined:Number(b.dataset.tile),questId:b.dataset.quest,itemId:b.dataset.item,areaId:b.dataset.area,careId:b.dataset.care,adventureId:b.dataset.adventure,achievementId:b.dataset.achievement,recipeId:b.dataset.recipe,...(b.dataset.choice!==undefined?{choice:Number(b.dataset.choice)}:{})});else if(b.id==='gather')action('gather');else if(b.id==='retry')start();});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.closest('.scene'))movePet(e);return;}if(b.disabled)return;if(b.id==='referral-copy')copyReferral();else if(b.id==='referral-share')shareReferral();else if(b.id==='referral-retry')loadReferrals(true);else if(b.id==='music')toggleMusic();else if(b.id==='sound'){soundOn=!soundOn;try{localStorage.setItem(soundKey,soundOn?'on':'off')}catch{}soundUI();audioReady();fx('tap');}else if(b.id==='hero-pet')interact('happy');else if(b.id==='pet-play')interact('twirl');else if(b.id==='pet-pet')interact('wiggle');else if(b.dataset.tab)switchTab(b.dataset.tab);else if(b.dataset.act)action(b.dataset.act,b.dataset.pet,{...(b.dataset.plot!==undefined?{plot:Number(b.dataset.plot)}:{}),cropId:b.dataset.crop,tile:b.dataset.tile===undefined?undefined:Number(b.dataset.tile),questId:b.dataset.quest,itemId:b.dataset.item,areaId:b.dataset.area,careId:b.dataset.care,adventureId:b.dataset.adventure,achievementId:b.dataset.achievement,recipeId:b.dataset.recipe,...(b.dataset.choice!==undefined?{choice:Number(b.dataset.choice)}:{})});else if(b.id==='gather')action('gather');else if(b.id==='retry')start();});
 document.addEventListener('change',e=>{if(e.target?.id!=='language')return;locale=e.target.value==='en'?'en':'ru';try{localStorage.setItem(localeKey,locale)}catch{}render();localize();});
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.closest('.scene'))movePet(e);return;}if(b.disabled)return;if(b.id==='music')toggleMusic();else if(b.id==='sound'){soundOn=!soundOn;try{localStorage.setItem(soundKey,soundOn?'on':'off')}catch{}soundUI();audioReady();fx('tap');}else if(b.id==='hero-pet')interact('happy');else if(b.id==='pet-play')interact('twirl');else if(b.id==='pet-pet')interact('wiggle');else if(b.dataset.tab)switchTab(b.dataset.tab);else if(b.dataset.act)action(b.dataset.act,b.dataset.pet,{...(b.dataset.plot!==undefined?{plot:Number(b.dataset.plot)}:{}),cropId:b.dataset.crop,tile:b.dataset.tile===undefined?undefined:Number(b.dataset.tile),questId:b.dataset.quest,itemId:b.dataset.item,areaId:b.dataset.area,careId:b.dataset.care,adventureId:b.dataset.adventure,achievementId:b.dataset.achievement,recipeId:b.dataset.recipe,...(b.dataset.choice!==undefined?{choice:Number(b.dataset.choice)}:{})});else if(b.id==='gather')action('gather');else if(b.id==='retry')start();});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.closest('.scene'))movePet(e);return;}if(b.disabled)return;if(b.id==='referral-copy')copyReferral();else if(b.id==='referral-share')shareReferral();else if(b.id==='referral-retry')loadReferrals(true);else if(b.id==='music')toggleMusic();else if(b.id==='sound'){soundOn=!soundOn;try{localStorage.setItem(soundKey,soundOn?'on':'off')}catch{}soundUI();audioReady();fx('tap');}else if(b.id==='hero-pet')interact('happy');else if(b.id==='pet-play')interact('twirl');else if(b.id==='pet-pet')interact('wiggle');else if(b.dataset.tab)switchTab(b.dataset.tab);else if(b.dataset.act)action(b.dataset.act,b.dataset.pet,{...(b.dataset.plot!==undefined?{plot:Number(b.dataset.plot)}:{}),cropId:b.dataset.crop,tile:b.dataset.tile===undefined?undefined:Number(b.dataset.tile),questId:b.dataset.quest,itemId:b.dataset.item,areaId:b.dataset.area,careId:b.dataset.care,adventureId:b.dataset.adventure,achievementId:b.dataset.achievement,recipeId:b.dataset.recipe,...(b.dataset.choice!==undefined?{choice:Number(b.dataset.choice)}:{})});else if(b.id==='gather')action('gather');else if(b.id==='retry')start();});
 window.addEventListener('storage',e=>{if(!cloud&&e.key===storageKey&&!busy){try{state=localRead();render()}catch{showToast('Ошибка сохранения')}}});
 const bg=new Image();bg.onload=()=>document.querySelector('.scene').classList.add('has-art');bg.src='./assets/island.webp';
 async function start(){
