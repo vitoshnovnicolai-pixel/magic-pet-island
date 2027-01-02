@@ -37,6 +37,18 @@ async function rpc(name:string,args:Record<string,unknown>){
  if(!res.ok){let detail='';try{detail=(await res.json()).message||''}catch{};if(detail.includes('revision conflict'))throw new Error('REVISION_CONFLICT');if(detail.includes('item unavailable')||detail.includes('listing unavailable'))throw new Error('ITEM_UNAVAILABLE');throw new Error('market database failure');}
  return await res.json();
 }
+// Only authenticated Telegram opens; keep analytics failures independent of gameplay.
+async function recordVisit(id:string,initData:string,isNew:boolean){
+ const start=new URLSearchParams(initData).get('start_param')||'';
+ const campaigns:Record<string,string>={src_findmini:'findmini',src_tgfind:'tgfind',src_tgappmarket:'tgappmarket',src_tgappru:'tgappru',src_tgapp:'tgapp',src_telegram:'telegram',src_social:'social'};
+ const source=!start?'direct':/^ref_[a-f0-9]{16}$/i.test(start)?'referral':Object.hasOwn(campaigns,start)?campaigns[start]:'other';
+ const encoder=new TextEncoder();
+ const hmacKey=await crypto.subtle.importKey('raw',encoder.encode(token!),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const bytes=new Uint8Array(await crypto.subtle.sign('HMAC',hmacKey,encoder.encode('mpi-analytics-v1:'+id)));
+ const visitorKey=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+ const res=await fetch(url+'/rest/v1/rpc/magic_pet_record_visit',{method:'POST',headers:{apikey:key!,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({p_visitor_key:visitorKey,p_source:source,p_is_new:isNew}),signal:AbortSignal.timeout(1500)});
+ if(!res.ok)throw new Error('analytics write failed');
+}
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
  if(req.method!=='POST')return json({ok:false,error:'Метод не поддерживается'},405);
@@ -64,7 +76,7 @@ Deno.serve(async req=>{
  if(!['0.5.0','0.5.1','0.6.0','0.7.0','0.7.1','0.7.2','0.8.0','0.9.0','1.0.0','1.1.0','1.2.0','1.3.0','1.4.0','1.5.0'].includes(action.clientVersion)&&['care','adventure_start','adventure_claim','journey_claim','achievement_claim'].includes(action.type))return json({ok:false,error:'Обновите игру.'},409);
  if(action.type==='craft'&&action.clientVersion!=='0.6.0'&&!['0.7.0','0.7.1','0.7.2','0.8.0','0.9.0','1.0.0','1.1.0','1.2.0','1.3.0','1.4.0','1.5.0'].includes(action.clientVersion))return json({ok:false,error:'Обновите игру.'},409);
  if(['match_start','match_flip','match_clear'].includes(action.type)&&!['0.7.0','0.7.1','0.7.2','0.8.0','0.9.0','1.0.0','1.1.0','1.2.0','1.3.0','1.4.0','1.5.0'].includes(action.clientVersion))return json({ok:false,error:'Обновите игру.'},409);
- if(action.type==='load')return json({ok:true,state:normalize(state)});
+ if(action.type==='load'){try{await recordVisit(id,payload.initData,newPlayer)}catch{console.warn('Analytics visit not saved');}return json({ok:true,state:normalize(state)});}
  const weekly=normalize(state).journey.weekly,weeklyDropDue=action.type==='claim'&&!weekly.rewardClaimed&&weekly.claims+1>=WEEKLY_FIND_GOAL;
  if(weeklyDropDue&&!['1.4.0','1.5.0'].includes(action.clientVersion))return json({ok:false,error:'Обновите игру, чтобы получить недельный сундук.'},409);
  if(action.type==='market_browse'){
